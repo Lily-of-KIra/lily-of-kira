@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#211923">
     <title>Lily of Kira — Handcrafted Bouquets</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -179,9 +180,13 @@
         <div class="login-flower">
             <img src="images/logo.png" alt="Lily of Kira Logo">
         </div>
+
         <div class="section-label">OWNER ACCESS</div>
         <h2>Welcome <em>back.</em></h2>
-        <p class="modal-subtitle">Sign in to manage Lily of Kira bouquets, inventory, pricing, and sales.</p>
+
+        <p class="modal-subtitle">
+            Sign in to manage Lily of Kira bouquets, inventory, pricing, and sales.
+        </p>
 
         <form id="loginForm">
             <label for="username">Username</label>
@@ -196,6 +201,10 @@
                 Enter Dashboard <span>♡</span>
             </button>
         </form>
+
+        <small class="login-footnote">
+            Demo login: <strong>owner</strong> / <strong>lily123</strong>
+        </small>
     </div>
 </div>
 
@@ -483,6 +492,7 @@
                                     <option value="bulk">Bulk / Custom Order</option>
                                 </select>
                             </div>
+
                             <div>
                                 <label for="calcBouquetSelect">Link Bouquet (Optional)</label>
                                 <select id="calcBouquetSelect" class="admin-select"></select>
@@ -494,6 +504,7 @@
                                 <label for="calcOrderQty">Bulk / Order Quantity (pcs)</label>
                                 <input type="number" id="calcOrderQty" min="1" step="1" value="1">
                             </div>
+
                             <div>
                                 <label for="calcPricingType">Pricing Basis</label>
                                 <select id="calcPricingType" class="admin-select">
@@ -508,6 +519,7 @@
                                 <label for="calcMaterialSelect">Inventory Material</label>
                                 <select id="calcMaterialSelect" class="admin-select"></select>
                             </div>
+
                             <div>
                                 <label for="calcMaterialQty">Qty Used</label>
                                 <input type="number" id="calcMaterialQty" min="0" step="0.1" value="1">
@@ -519,6 +531,7 @@
                                 <label for="calcMaterialWastage">Wastage Allowance (%)</label>
                                 <input type="number" id="calcMaterialWastage" min="0" max="100" step="1" value="5">
                             </div>
+
                             <div style="display:flex;align-items:flex-end;">
                                 <button type="button" class="small-outline-btn" id="addCalcMaterialBtn" style="width:100%;">
                                     + Add Material to Cost
@@ -533,6 +546,7 @@
                                 <label for="calcMaterialsCost">Manual / Extra Materials Cost (₱)</label>
                                 <input type="number" id="calcMaterialsCost" min="0" step="0.01" value="120">
                             </div>
+
                             <div>
                                 <label for="calcPackagingCost">Packaging, Wrapper &amp; Ribbon (₱)</label>
                                 <input type="number" id="calcPackagingCost" min="0" step="0.01" value="45">
@@ -544,6 +558,7 @@
                                 <label for="calcHours">Labor Hours</label>
                                 <input type="number" id="calcHours" min="0" step="0.5" value="1">
                             </div>
+
                             <div>
                                 <label for="calcMinutes">Extra Labor Minutes</label>
                                 <input type="number" id="calcMinutes" min="0" max="59" step="5" value="0">
@@ -555,6 +570,7 @@
                                 <label for="calcHourlyRate">Hourly Labor Rate (₱/hr)</label>
                                 <input type="number" id="calcHourlyRate" min="0" step="5" value="50">
                             </div>
+
                             <div>
                                 <label for="calcElectricity">Electricity Allocation (₱)</label>
                                 <input type="number" id="calcElectricity" min="0" step="1" value="10">
@@ -566,6 +582,7 @@
                                 <label for="calcOverhead">Other Overhead / Glue / Transit (₱)</label>
                                 <input type="number" id="calcOverhead" min="0" step="1" value="15">
                             </div>
+
                             <div>
                                 <label for="calcMargin">Target Margin / Markup (%)</label>
                                 <input type="number" id="calcMargin" min="0" max="90" step="1" value="35">
@@ -590,10 +607,12 @@
                                 <span>Total production cost</span>
                                 <strong id="calcTotalCost">₱0.00</strong>
                             </div>
+
                             <div class="calc-row">
                                 <span>Estimated profit</span>
                                 <strong id="calcProfitPerUnit">₱0.00</strong>
                             </div>
+
                             <div class="calc-row">
                                 <span>Effective markup &amp; margin</span>
                                 <strong id="calcMarkupPct">0.0%</strong>
@@ -664,6 +683,7 @@
                                 <label for="orderCustomer">Customer Name</label>
                                 <input type="text" id="orderCustomer" placeholder="Customer full name" required>
                             </div>
+
                             <div>
                                 <label for="orderBouquetSelect">Bouquet</label>
                                 <select id="orderBouquetSelect" class="admin-select"></select>
@@ -675,6 +695,7 @@
                                 <label for="orderQty">Quantity</label>
                                 <input type="number" id="orderQty" min="1" step="1" value="1" required>
                             </div>
+
                             <div>
                                 <label for="orderUnitPrice">Unit Price (₱)</label>
                                 <input type="number" id="orderUnitPrice" min="0" step="0.01" value="350" required>
@@ -689,6 +710,7 @@
                                     <option value="Pending">Pending</option>
                                 </select>
                             </div>
+
                             <div>
                                 <label for="orderDate">Order Date</label>
                                 <input type="date" id="orderDate">
@@ -758,6 +780,7 @@
                                 <label for="expTitle">Expense Description</label>
                                 <input type="text" id="expTitle" placeholder="e.g. Ribbon & wrapper restock" required>
                             </div>
+
                             <div>
                                 <label for="expCategory">Category</label>
                                 <input type="text" id="expCategory" placeholder="Supplies, Packaging, Delivery">
@@ -769,6 +792,7 @@
                                 <label for="expAmount">Amount (₱)</label>
                                 <input type="number" id="expAmount" min="0" step="0.01" placeholder="150" required>
                             </div>
+
                             <div>
                                 <label for="expDate">Date</label>
                                 <input type="date" id="expDate">
@@ -906,6 +930,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="app.js"></script>
-<
+
 </body>
 </html>
