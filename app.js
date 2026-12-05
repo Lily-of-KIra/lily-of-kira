@@ -191,71 +191,114 @@ const starterExpenses = [
 let uploadedImageData = "";
 
 function loadList(storageKey, fallbackList) {
+    // Local storage is only a temporary display cache.
+    // Firebase is the source of truth and will replace this data on startup.
     try {
         const saved = localStorage.getItem(storageKey);
-        if (saved === null) {
-            localStorage.setItem(storageKey, JSON.stringify(fallbackList));
-            return [...fallbackList];
+        if (saved !== null) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) return parsed;
         }
-        const parsed = JSON.parse(saved);
-        return Array.isArray(parsed) ? parsed : [...fallbackList];
     } catch (error) {
-        console.error(`Could not load ${storageKey}:`, error);
-        return [...fallbackList];
+        console.warn(`Could not load ${storageKey} cache:`, error);
     }
+    return [...fallbackList];
 }
 
 function persistList(storageKey, list) {
-    try {
-        localStorage.setItem(storageKey, JSON.stringify(list));
-    } catch (error) {
-        console.warn("Local cache warning:", error);
+    // Write to Firebase first. Cache only after Firebase confirms the write.
+    return db.ref(`lilyOfKira/${storageKey}`).set(list)
+        .then(() => {
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(list));
+            } catch (error) {
+                console.warn("Local cache warning:", error);
+            }
+            return true;
+        })
+        .catch((error) => {
+            console.error(`Cloud sync error for ${storageKey}:`, error);
+            alert("Could not save to Firebase. Check your internet connection and Firebase Realtime Database rules.");
+            return false;
+        });
+}
+
+function firebaseValueToArray(value) {
+    if (Array.isArray(value)) return value;
+
+    if (value && typeof value === "object") {
+        return Object.keys(value)
+            .sort((a, b) => Number(a) - Number(b))
+            .map(key => value[key])
+            .filter(item => item !== null && item !== undefined);
     }
 
-    db.ref(`lilyOfKira/${storageKey}`).set(list).catch((error) => {
-        console.error(`Cloud sync error for ${storageKey}:`, error);
-        alert("Could not sync to cloud. Check your connection and database URL.");
-    });
-
-    return true;
+    return [];
 }
 
 function startCloudSync() {
     const syncMap = {
-        [KEYS.products]: (data) => {
-            products = data;
-            renderPublicProducts();
-            syncBouquetSelectors();
+        [KEYS.products]: {
+            fallback: starterProducts,
+            apply: (data) => {
+                products = data;
+                renderPublicProducts();
+                syncBouquetSelectors();
+            }
         },
-        [KEYS.inventory]: (data) => {
-            inventory = data;
-            syncCalculatorMaterials();
+        [KEYS.inventory]: {
+            fallback: starterInventory,
+            apply: (data) => {
+                inventory = data;
+                syncCalculatorMaterials();
+            }
         },
-        [KEYS.orders]: (data) => {
-            orders = data;
+        [KEYS.orders]: {
+            fallback: starterOrders,
+            apply: (data) => {
+                orders = data;
+            }
         },
-        [KEYS.expenses]: (data) => {
-            expenses = data;
+        [KEYS.expenses]: {
+            fallback: starterExpenses,
+            apply: (data) => {
+                expenses = data;
+            }
         }
     };
 
-    Object.entries(syncMap).forEach(([key, applyData]) => {
+    Object.entries(syncMap).forEach(([key, config]) => {
         db.ref(`lilyOfKira/${key}`).on("value", (snapshot) => {
-            const cloudVal = snapshot.val();
-            if (Array.isArray(cloudVal)) {
-                localStorage.setItem(key, JSON.stringify(cloudVal));
-                applyData(cloudVal);
-                if ($("adminView") && !$("adminView").hidden) {
-                    renderAllAdminModules();
-                }
-            } else if (cloudVal === null) {
-                const seed = JSON.parse(localStorage.getItem(key) || "[]");
-                db.ref(`lilyOfKira/${key}`).set(seed);
+            if (!snapshot.exists()) {
+                // Seed only a genuinely new Firebase node.
+                // Never restore data from stale localStorage.
+                db.ref(`lilyOfKira/${key}`).set(config.fallback).catch(error => {
+                    console.error(`Could not initialize ${key}:`, error);
+                });
+                return;
             }
+
+            const cloudData = firebaseValueToArray(snapshot.val());
+
+            try {
+                localStorage.setItem(key, JSON.stringify(cloudData));
+            } catch (error) {
+                console.warn("Local cache warning:", error);
+            }
+
+            config.apply(cloudData);
+
+            if ($("adminView") && !$("adminView").hidden) {
+                renderAllAdminModules();
+            }
+        }, (error) => {
+            console.error(`Firebase read error for ${key}:`, error);
         });
     });
 }
 
+// Data is first loaded from the local cache for an immediate display.
+// Firebase listeners replace this temporary data with the cloud data.
 let products = loadList(KEYS.products, starterProducts);
 let inventory = loadList(KEYS.inventory, starterInventory);
 let orders = loadList(KEYS.orders, starterOrders);
@@ -303,11 +346,14 @@ function escapeHTML(value) {
 function readImageFile(file, maxWidth = 800, quality = 0.78) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
+
         reader.onload = () => {
             const img = new Image();
+
             img.onload = () => {
                 const scale = Math.min(1, maxWidth / img.width);
                 const canvas = document.createElement("canvas");
+
                 canvas.width = Math.round(img.width * scale);
                 canvas.height = Math.round(img.height * scale);
 
@@ -315,13 +361,16 @@ function readImageFile(file, maxWidth = 800, quality = 0.78) {
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
                 const compressed = canvas.toDataURL("image/webp", quality);
+
                 resolve(compressed.startsWith("data:image/webp")
                     ? compressed
                     : canvas.toDataURL("image/jpeg", quality));
             };
+
             img.onerror = () => reject(new Error("Could not process image."));
             img.src = String(reader.result || "");
         };
+
         reader.onerror = () => reject(new Error("Could not read image file."));
         reader.readAsDataURL(file);
     });
@@ -329,16 +378,20 @@ function readImageFile(file, maxWidth = 800, quality = 0.78) {
 
 function safeImage(image) {
     const value = String(image || "").trim();
+
     if (!value) return "images/f1.webp";
+
     if (/^(https?:\/\/|images\/|\.\/images\/|data:image\/(?:png|jpe?g|webp|gif);base64,)/i.test(value)) {
         return value;
     }
+
     return "images/f1.webp";
 }
 
 function imageMarkup(image, name) {
     const src = escapeHTML(safeImage(image));
     const alt = escapeHTML(name);
+
     return `
         <img src="${src}" alt="${alt}"
              loading="lazy"
@@ -401,6 +454,7 @@ function renderPublicProducts() {
                 <div class="empty-state">No bouquets are available right now.</div>
             `;
         }
+
         return;
     }
 
@@ -413,6 +467,7 @@ function renderPublicProducts() {
 
 function showProductDetails(productId) {
     const product = products.find(item => item.id === productId);
+
     if (!product || !product.published) return;
 
     $("productDetails").innerHTML = `
@@ -487,6 +542,7 @@ $("viewAllBtn").addEventListener("click", () => openModal("customerModal"));
 
 document.addEventListener("click", event => {
     const productButton = event.target.closest("[data-product]");
+
     if (productButton) {
         showProductDetails(productButton.dataset.product);
     }
@@ -509,11 +565,15 @@ document.querySelectorAll("#mainNav a").forEach(link => {
 function openAdminDashboard() {
     $("publicSite").hidden = true;
     $("adminView").hidden = false;
+
     showAdminSection("overviewSection");
     renderAllAdminModules();
 }
 
 function closeAdminDashboard() {
+    // This is a demo front-end login. Use Firebase Authentication for real security.
+    sessionStorage.removeItem("lilyOfKiraOwnerSession");
+
     $("adminView").hidden = true;
     $("publicSite").hidden = false;
 }
@@ -521,7 +581,9 @@ function closeAdminDashboard() {
 $("loginBtn").addEventListener("click", () => {
     $("loginError").textContent = "";
     $("loginForm").reset();
+
     openModal("loginModal");
+
     setTimeout(() => {
         $("username").focus();
     }, 50);
@@ -534,6 +596,8 @@ $("loginForm").addEventListener("submit", event => {
     const password = $("password").value;
 
     if (username === OWNER_USERNAME && password === OWNER_PASSWORD) {
+        sessionStorage.setItem("lilyOfKiraOwnerSession", "true");
+
         closeModal("loginModal");
         openAdminDashboard();
     } else {
@@ -571,16 +635,24 @@ document.querySelectorAll("[data-section]").forEach(button => {
 
 function getFinancialSummary() {
     const totalRevenue = orders.reduce(
-        (sum, order) => sum + (Number(order.qty) || 0) * (Number(order.unitPrice) || 0),
+        (sum, order) =>
+            sum + (Number(order.qty) || 0) * (Number(order.unitPrice) || 0),
         0
     );
+
     const totalExpenses = expenses.reduce(
         (sum, exp) => sum + (Number(exp.amount) || 0),
         0
     );
+
     const netProfit = totalRevenue - totalExpenses;
-    const roiPct = totalExpenses > 0 ? (netProfit / totalExpenses) * 100 : 0;
-    const profitMarginPct = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+    const roiPct = totalExpenses > 0
+        ? (netProfit / totalExpenses) * 100
+        : 0;
+
+    const profitMarginPct = totalRevenue > 0
+        ? (netProfit / totalRevenue) * 100
+        : 0;
 
     return {
         totalRevenue,
@@ -597,6 +669,7 @@ function renderOverview() {
     const fin = getFinancialSummary();
 
     $("totalCount").textContent = products.length;
+
     $("overviewPublishedCaption").textContent =
         `${publishedCount} published · ${hiddenCount} hidden`;
 
@@ -615,8 +688,10 @@ function renderInventory() {
     const lowStockItems = inventory.filter(
         item => (Number(item.qty) || 0) <= (Number(item.reorder) || 0)
     );
+
     const totalStockValue = inventory.reduce(
-        (sum, item) => sum + (Number(item.qty) || 0) * (Number(item.unitCost) || 0),
+        (sum, item) =>
+            sum + (Number(item.qty) || 0) * (Number(item.unitCost) || 0),
         0
     );
 
@@ -625,14 +700,20 @@ function renderInventory() {
     $("invTotalValue").textContent = formatPrice(totalStockValue);
 
     const listEl = $("inventoryList");
+
     if (inventory.length === 0) {
         listEl.innerHTML = `<div class="empty-state">No inventory items yet.</div>`;
         return;
     }
 
     listEl.innerHTML = inventory.map(item => {
-        const isLow = (Number(item.qty) || 0) <= (Number(item.reorder) || 0);
-        const badgeClass = isLow ? "status-pill hidden-status" : "status-pill";
+        const isLow =
+            (Number(item.qty) || 0) <= (Number(item.reorder) || 0);
+
+        const badgeClass = isLow
+            ? "status-pill hidden-status"
+            : "status-pill";
+
         const badgeText = isLow ? "Low stock" : "In stock";
         const unitLabel = escapeHTML(item.unit || "pcs");
 
@@ -651,9 +732,17 @@ function renderInventory() {
                 <span class="${badgeClass}">${badgeText}</span>
 
                 <div class="row-actions">
-                    <button type="button" data-inv-adjust="${escapeHTML(item.id)}" data-delta="1">+1</button>
-                    <button type="button" data-inv-adjust="${escapeHTML(item.id)}" data-delta="-1">-1</button>
-                    <button type="button" class="delete-btn" data-inv-delete="${escapeHTML(item.id)}">Delete</button>
+                    <button type="button"
+                            data-inv-adjust="${escapeHTML(item.id)}"
+                            data-delta="1">+1</button>
+
+                    <button type="button"
+                            data-inv-adjust="${escapeHTML(item.id)}"
+                            data-delta="-1">-1</button>
+
+                    <button type="button"
+                            class="delete-btn"
+                            data-inv-delete="${escapeHTML(item.id)}">Delete</button>
                 </div>
             </div>
         `;
@@ -676,35 +765,44 @@ $("inventoryForm").addEventListener("submit", event => {
     if (!newItem.name) return;
 
     inventory.unshift(newItem);
+
     if (saveInventory()) {
         renderInventory();
         syncCalculatorMaterials();
         renderCalcMaterialsList();
         recalculatePrice();
+
         $("inventoryForm").reset();
     }
 });
 
 document.addEventListener("click", event => {
     const adjustBtn = event.target.closest("[data-inv-adjust]");
+
     if (adjustBtn) {
         const id = adjustBtn.dataset.invAdjust;
         const delta = Number(adjustBtn.dataset.delta) || 0;
         const item = inventory.find(entry => entry.id === id);
+
         if (!item) return;
 
         item.qty = Math.max(0, (Number(item.qty) || 0) + delta);
+
         saveInventory();
         renderInventory();
         syncCalculatorMaterials();
         recalculatePrice();
+
         return;
     }
 
     const deleteBtn = event.target.closest("[data-inv-delete]");
+
     if (deleteBtn) {
         const id = deleteBtn.dataset.invDelete;
+
         inventory = inventory.filter(entry => entry.id !== id);
+
         saveInventory();
         renderInventory();
         syncCalculatorMaterials();
@@ -727,19 +825,25 @@ function renderAdminProductLists() {
                 No bouquets added yet. Start by adding your first creation. ♡
             </div>
         `;
+
         dashboardList.innerHTML = empty;
         adminList.innerHTML = empty;
+
         return;
     }
 
     const buildRow = (product, showActions = true) => {
         const statusClass = product.published ? "" : "hidden-status";
         const statusText = product.published ? "Published" : "Hidden";
+
         const actionsMarkup = showActions
             ? `
                 <div class="row-actions">
-                    <button type="button" data-edit="${escapeHTML(product.id)}">Edit</button>
-                    <button type="button" class="delete-btn"
+                    <button type="button"
+                            data-edit="${escapeHTML(product.id)}">Edit</button>
+
+                    <button type="button"
+                            class="delete-btn"
                             data-delete="${escapeHTML(product.id)}">
                         Delete
                     </button>
@@ -769,8 +873,11 @@ function renderAdminProductLists() {
         `;
     };
 
-    dashboardList.innerHTML = products.map(item => buildRow(item, false)).join("");
-    adminList.innerHTML = products.map(item => buildRow(item, true)).join("");
+    dashboardList.innerHTML =
+        products.map(item => buildRow(item, false)).join("");
+
+    adminList.innerHTML =
+        products.map(item => buildRow(item, true)).join("");
 }
 
 function syncBouquetSelectors() {
@@ -778,11 +885,21 @@ function syncBouquetSelectors() {
     const orderSelect = $("orderBouquetSelect");
     const currentOrderVal = orderSelect.value;
 
-    calcSelect.innerHTML = `<option value="">-- Custom calculation --</option>` +
-        products.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} (${formatPrice(p.price)})</option>`).join("");
+    calcSelect.innerHTML =
+        `<option value="">-- Custom calculation --</option>` +
+        products.map(p => `
+            <option value="${escapeHTML(p.id)}">
+                ${escapeHTML(p.name)} (${formatPrice(p.price)})
+            </option>
+        `).join("");
 
     orderSelect.innerHTML = products.length
-        ? products.map(p => `<option value="${escapeHTML(p.id)}" data-price="${Number(p.price) || 0}">${escapeHTML(p.name)}</option>`).join("")
+        ? products.map(p => `
+            <option value="${escapeHTML(p.id)}"
+                    data-price="${Number(p.price) || 0}">
+                ${escapeHTML(p.name)}
+            </option>
+        `).join("")
         : `<option value="" data-price="0">Custom Bouquet</option>`;
 
     if (currentOrderVal && products.some(p => p.id === currentOrderVal)) {
@@ -790,6 +907,7 @@ function syncBouquetSelectors() {
     }
 
     const selectedOption = orderSelect.selectedOptions?.[0];
+
     if (selectedOption && !$("orderUnitPrice").dataset.manual) {
         $("orderUnitPrice").value = selectedOption.dataset.price || 0;
     }
@@ -797,6 +915,7 @@ function syncBouquetSelectors() {
 
 $("productImage").addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
+
     if (!file) return;
 
     try {
@@ -809,6 +928,7 @@ $("productImage").addEventListener("change", async (event) => {
 
 function openProductEditor(product = null) {
     $("productForm").reset();
+
     uploadedImageData = product?.image || "";
 
     $("productId").value = product?.id || "";
@@ -819,6 +939,7 @@ function openProductEditor(product = null) {
     $("productWrapper").value = product?.wrapper || "";
     $("productRibbon").value = product?.ribbon || "";
     $("productDescription").value = product?.description || "";
+
     $("productPublished").checked = product
         ? Boolean(product.published)
         : true;
@@ -851,7 +972,11 @@ $("productForm").addEventListener("submit", event => {
         published: $("productPublished").checked
     };
 
-    if (!productData.name || !Number.isFinite(productData.price) || productData.price < 0) {
+    if (
+        !productData.name ||
+        !Number.isFinite(productData.price) ||
+        productData.price < 0
+    ) {
         alert("Please enter a valid bouquet name and price.");
         return;
     }
@@ -860,7 +985,10 @@ $("productForm").addEventListener("submit", event => {
 
     if (id) {
         const index = products.findIndex(product => product.id === id);
-        if (index !== -1) products[index] = productData;
+
+        if (index !== -1) {
+            products[index] = productData;
+        }
     } else {
         products.unshift(productData);
     }
@@ -874,6 +1002,7 @@ $("productForm").addEventListener("submit", event => {
     renderOverview();
     renderAdminProductLists();
     syncBouquetSelectors();
+
     closeModal("productEditor");
 
     uploadedImageData = "";
@@ -885,29 +1014,49 @@ document.addEventListener("click", event => {
     const deleteButton = event.target.closest("[data-delete]");
 
     if (editButton) {
-        const product = products.find(item => item.id === editButton.dataset.edit);
-        if (product) openProductEditor(product);
+        const product = products.find(
+            item => item.id === editButton.dataset.edit
+        );
+
+        if (product) {
+            openProductEditor(product);
+        }
     }
 
     if (deleteButton) {
         const productId = deleteButton.dataset.delete;
         const product = products.find(item => item.id === productId);
+
         if (!product) return;
 
-        const confirmed = confirm(`Are you sure you want to delete "${product.name}"?`);
+        const confirmed = confirm(
+            `Are you sure you want to delete "${product.name}"?`
+        );
+
         if (!confirmed) return;
 
+        const previousProducts = [...products];
+
         products = products.filter(item => item.id !== productId);
-        saveProducts();
+
         renderPublicProducts();
         renderOverview();
         renderAdminProductLists();
         syncBouquetSelectors();
+
+        saveProducts().then(saved => {
+            if (!saved) {
+                products = previousProducts;
+
+                renderPublicProducts();
+                renderAllAdminModules();
+            }
+        });
     }
 });
 
 /* ==========================================
-   3. PRICE CALCULATOR (INVENTORY + BOUQUETS + EXPENSES)
+   3. PRICE CALCULATOR
 ========================================== */
 
 let calcMaterialsUsed = [];
@@ -920,37 +1069,63 @@ function getCalcMode() {
 
 function getCalcOrderMultiplier() {
     const mode = getCalcMode();
+
     if (mode === "bulk") {
         return Math.max(1, Number($("calcOrderQty")?.value) || 1);
     }
+
     return 1;
 }
 
 function syncCalculatorMaterials() {
     const select = $("calcMaterialSelect");
+
     if (!select) return;
 
     if (!Array.isArray(inventory) || inventory.length === 0) {
-        select.innerHTML = `<option value="">-- No inventory items yet (enter manual material cost below) --</option>`;
+        select.innerHTML = `
+            <option value="">
+                -- No inventory items yet (enter manual material cost below) --
+            </option>
+        `;
         return;
     }
 
-    select.innerHTML = `<option value="">-- Select material from inventory --</option>` +
-        inventory.map(item => {
-            const unitCost = Number(item.unitCost) || 0;
-            const unit = escapeHTML(item.unit || "pcs");
-            const qty = Number(item.qty) || 0;
-            return `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)} · ${formatPrice(unitCost)}/${unit} (${qty} ${unit} left)</option>`;
-        }).join("");
+    select.innerHTML = `
+        <option value="">-- Select material from inventory --</option>
+    ` + inventory.map(item => {
+        const unitCost = Number(item.unitCost) || 0;
+        const unit = escapeHTML(item.unit || "pcs");
+        const qty = Number(item.qty) || 0;
+
+        return `
+            <option value="${escapeHTML(item.id)}">
+                ${escapeHTML(item.name)} · ${formatPrice(unitCost)}/${unit}
+                (${qty} ${unit} left)
+            </option>
+        `;
+    }).join("");
 }
 
 function getLiveMaterialLineCost(entry) {
     const invItem = inventory.find(i => i.id === entry.inventoryId);
-    const unitCost = invItem ? (Number(invItem.unitCost) || 0) : (Number(entry.fallbackUnitCost) || 0);
+
+    const unitCost = invItem
+        ? (Number(invItem.unitCost) || 0)
+        : (Number(entry.fallbackUnitCost) || 0);
+
     const qtyUsed = Math.max(0, Number(entry.qtyUsed) || 0);
-    const wastageFactor = 1 + Math.max(0, Number(entry.wastagePct) || 0) / 100;
-    const label = invItem ? invItem.name : (entry.name || "Material");
-    const unit = invItem ? (invItem.unit || "pcs") : (entry.unit || "pcs");
+
+    const wastageFactor =
+        1 + Math.max(0, Number(entry.wastagePct) || 0) / 100;
+
+    const label = invItem
+        ? invItem.name
+        : (entry.name || "Material");
+
+    const unit = invItem
+        ? (invItem.unit || "pcs")
+        : (entry.unit || "pcs");
 
     return {
         label,
@@ -963,24 +1138,42 @@ function getLiveMaterialLineCost(entry) {
 
 function renderCalcMaterialsList() {
     const listEl = $("calcMaterialsList");
+
     if (!listEl) return;
 
     if (calcMaterialsUsed.length === 0) {
-        listEl.innerHTML = `<div class="empty-state">No inventory materials added yet. Add materials above or use manual material cost below.</div>`;
+        listEl.innerHTML = `
+            <div class="empty-state">
+                No inventory materials added yet. Add materials above or use manual material cost below.
+            </div>
+        `;
         return;
     }
 
     listEl.innerHTML = calcMaterialsUsed.map((entry, idx) => {
         const line = getLiveMaterialLineCost(entry);
+
         return `
             <div class="admin-product-row ledger-row">
                 <div>
                     <h3>${escapeHTML(line.label)}</h3>
-                    <p>${line.qtyUsed} ${escapeHTML(line.unit)} × ${formatPrice(line.unitCost)} (+${Number(entry.wastagePct) || 0}% wastage)</p>
+                    <p>
+                        ${line.qtyUsed} ${escapeHTML(line.unit)} ×
+                        ${formatPrice(line.unitCost)}
+                        (+${Number(entry.wastagePct) || 0}% wastage)
+                    </p>
                 </div>
-                <span class="admin-product-price">${formatPrice(line.total)}</span>
+
+                <span class="admin-product-price">
+                    ${formatPrice(line.total)}
+                </span>
+
                 <div class="row-actions">
-                    <button type="button" class="delete-btn" data-calc-mat-remove="${idx}">Remove</button>
+                    <button type="button"
+                            class="delete-btn"
+                            data-calc-mat-remove="${idx}">
+                        Remove
+                    </button>
                 </div>
             </div>
         `;
@@ -996,30 +1189,54 @@ function recalculatePrice() {
         0
     );
 
-    const manualMaterials = Math.max(0, Number($("calcMaterialsCost")?.value) || 0);
-    const materials = calcMaterialsUsed.length > 0 && manualMaterials === 0
-        ? inventoryMaterialsTotal
-        : (calcMaterialsUsed.length > 0 ? inventoryMaterialsTotal + manualMaterials : manualMaterials);
+    const manualMaterials =
+        Math.max(0, Number($("calcMaterialsCost")?.value) || 0);
 
-    const packaging = Math.max(0, Number($("calcPackagingCost")?.value) || 0);
+    const materials =
+        calcMaterialsUsed.length > 0 && manualMaterials === 0
+            ? inventoryMaterialsTotal
+            : (
+                calcMaterialsUsed.length > 0
+                    ? inventoryMaterialsTotal + manualMaterials
+                    : manualMaterials
+            );
+
+    const packaging =
+        Math.max(0, Number($("calcPackagingCost")?.value) || 0);
+
     const hours = Math.max(0, Number($("calcHours")?.value) || 0);
     const minutes = Math.max(0, Number($("calcMinutes")?.value) || 0);
+
     const totalLaborHours = hours + minutes / 60;
-    const rate = Math.max(0, Number($("calcHourlyRate")?.value) || 0);
+
+    const rate =
+        Math.max(0, Number($("calcHourlyRate")?.value) || 0);
+
     const laborCost = totalLaborHours * rate;
 
-    const electricity = Math.max(0, Number($("calcElectricity")?.value) || 0);
-    const overhead = Math.max(0, Number($("calcOverhead")?.value) || 0);
+    const electricity =
+        Math.max(0, Number($("calcElectricity")?.value) || 0);
 
-    const unitProductionCost = materials + packaging + laborCost + electricity + overhead;
+    const overhead =
+        Math.max(0, Number($("calcOverhead")?.value) || 0);
+
+    const unitProductionCost =
+        materials + packaging + laborCost + electricity + overhead;
+
     const totalProductionCost = unitProductionCost * multiplier;
 
     const pricingMode = $("calcPricingType")?.value || "margin";
-    const ratePct = Math.min(95, Math.max(0, Number($("calcMargin")?.value) || 0));
+
+    const ratePct = Math.min(
+        95,
+        Math.max(0, Number($("calcMargin")?.value) || 0)
+    );
 
     let rawUnitSellingPrice = unitProductionCost;
+
     if (pricingMode === "markup") {
-        rawUnitSellingPrice = unitProductionCost * (1 + ratePct / 100);
+        rawUnitSellingPrice =
+            unitProductionCost * (1 + ratePct / 100);
     } else {
         rawUnitSellingPrice = ratePct < 95
             ? unitProductionCost / (1 - ratePct / 100)
@@ -1027,26 +1244,48 @@ function recalculatePrice() {
     }
 
     const roundWholePeso = Boolean($("calcRoundPeso")?.checked);
+
     const unitSellingPrice = roundWholePeso
         ? Math.ceil(rawUnitSellingPrice)
         : Number(rawUnitSellingPrice.toFixed(2));
 
     const totalSellingPrice = unitSellingPrice * multiplier;
-    const totalProfit = totalSellingPrice - totalProductionCost;
+
+    const totalProfit =
+        totalSellingPrice - totalProductionCost;
+
     const markupPct = totalProductionCost > 0
         ? (totalProfit / totalProductionCost) * 100
         : 0;
+
     const marginPct = totalSellingPrice > 0
         ? (totalProfit / totalSellingPrice) * 100
         : 0;
 
-    lastCalculatedUnitCost = Number(unitProductionCost.toFixed(2));
+    lastCalculatedUnitCost =
+        Number(unitProductionCost.toFixed(2));
+
     lastCalculatedPrice = unitSellingPrice;
 
-    if ($("calcTotalCost")) $("calcTotalCost").textContent = formatPrice(totalProductionCost);
-    if ($("calcSuggestedPrice")) $("calcSuggestedPrice").textContent = formatPrice(totalSellingPrice);
-    if ($("calcProfitPerUnit")) $("calcProfitPerUnit").textContent = formatPrice(totalProfit);
-    if ($("calcMarkupPct")) $("calcMarkupPct").textContent = `${formatPercent(markupPct)} markup · ${formatPercent(marginPct)} margin`;
+    if ($("calcTotalCost")) {
+        $("calcTotalCost").textContent =
+            formatPrice(totalProductionCost);
+    }
+
+    if ($("calcSuggestedPrice")) {
+        $("calcSuggestedPrice").textContent =
+            formatPrice(totalSellingPrice);
+    }
+
+    if ($("calcProfitPerUnit")) {
+        $("calcProfitPerUnit").textContent =
+            formatPrice(totalProfit);
+    }
+
+    if ($("calcMarkupPct")) {
+        $("calcMarkupPct").textContent =
+            `${formatPercent(markupPct)} markup · ${formatPercent(marginPct)} margin`;
+    }
 
     const modeLabel = mode === "flower"
         ? "Per Flower"
@@ -1061,9 +1300,11 @@ function recalculatePrice() {
 
     if ($("calcWarningNote")) {
         if (totalProfit <= 0) {
-            $("calcWarningNote").textContent = "⚠ Warning: Selling price does not cover production cost.";
+            $("calcWarningNote").textContent =
+                "⚠ Warning: Selling price does not cover production cost.";
         } else if (marginPct < 20) {
-            $("calcWarningNote").textContent = `⚠ Low margin (${formatPercent(marginPct)}): Consider raising markup or reducing material/labor cost.`;
+            $("calcWarningNote").textContent =
+                `⚠ Low margin (${formatPercent(marginPct)}): Consider raising markup or reducing material/labor cost.`;
         } else {
             $("calcWarningNote").textContent = "";
         }
@@ -1072,8 +1313,12 @@ function recalculatePrice() {
 
 $("addCalcMaterialBtn")?.addEventListener("click", () => {
     const invId = $("calcMaterialSelect")?.value;
-    const qtyUsed = Math.max(0, Number($("calcMaterialQty")?.value) || 0);
-    const wastagePct = Math.max(0, Number($("calcMaterialWastage")?.value) || 0);
+
+    const qtyUsed =
+        Math.max(0, Number($("calcMaterialQty")?.value) || 0);
+
+    const wastagePct =
+        Math.max(0, Number($("calcMaterialWastage")?.value) || 0);
 
     if (!invId || qtyUsed <= 0) {
         alert("Select an inventory material and enter a quantity greater than 0.");
@@ -1081,6 +1326,7 @@ $("addCalcMaterialBtn")?.addEventListener("click", () => {
     }
 
     const item = inventory.find(i => i.id === invId);
+
     if (!item) return;
 
     calcMaterialsUsed.push({
@@ -1092,18 +1338,30 @@ $("addCalcMaterialBtn")?.addEventListener("click", () => {
         wastagePct
     });
 
-    if ($("calcMaterialsCost")) $("calcMaterialsCost").value = "";
+    if ($("calcMaterialsCost")) {
+        $("calcMaterialsCost").value = "";
+    }
+
     $("calcMaterialQty").value = "1";
+
     renderCalcMaterialsList();
     recalculatePrice();
 });
 
 document.addEventListener("click", event => {
     const removeBtn = event.target.closest("[data-calc-mat-remove]");
+
     if (!removeBtn) return;
+
     const index = Number(removeBtn.dataset.calcMatRemove);
-    if (Number.isInteger(index) && index >= 0 && index < calcMaterialsUsed.length) {
+
+    if (
+        Number.isInteger(index) &&
+        index >= 0 &&
+        index < calcMaterialsUsed.length
+    ) {
         calcMaterialsUsed.splice(index, 1);
+
         renderCalcMaterialsList();
         recalculatePrice();
     }
@@ -1124,46 +1382,75 @@ document.addEventListener("click", event => {
     "calcRoundPeso"
 ].forEach(id => {
     const el = $(id);
+
     if (!el) return;
+
     el.addEventListener("input", recalculatePrice);
     el.addEventListener("change", recalculatePrice);
 });
 
 $("calcBouquetSelect")?.addEventListener("change", () => {
-    const selected = products.find(p => p.id === $("calcBouquetSelect").value);
+    const selected = products.find(
+        p => p.id === $("calcBouquetSelect").value
+    );
+
     if (selected) {
-        const estBase = Math.max(50, (Number(selected.price) || 300) * 0.55);
+        const estBase =
+            Math.max(50, (Number(selected.price) || 300) * 0.55);
+
         if ($("calcMaterialsCost") && calcMaterialsUsed.length === 0) {
-            $("calcMaterialsCost").value = Number((estBase * 0.7).toFixed(2));
+            $("calcMaterialsCost").value =
+                Number((estBase * 0.7).toFixed(2));
         }
+
         if ($("calcPackagingCost")) {
-            $("calcPackagingCost").value = Number((estBase * 0.3).toFixed(2));
+            $("calcPackagingCost").value =
+                Number((estBase * 0.3).toFixed(2));
         }
     }
+
     recalculatePrice();
 });
 
 $("applyCalcToBouquetBtn")?.addEventListener("click", () => {
     const targetId = $("calcBouquetSelect")?.value;
+
     if (!targetId) {
         alert("Select a bouquet from the dropdown first.");
         return;
     }
+
     const product = products.find(p => p.id === targetId);
+
     if (!product) return;
 
     product.price = lastCalculatedPrice;
+
     saveProducts();
+
     renderPublicProducts();
     renderAdminProductLists();
     syncBouquetSelectors();
-    alert(`Updated "${product.name}" price to ${formatPrice(lastCalculatedPrice)}.`);
+
+    alert(
+        `Updated "${product.name}" price to ${formatPrice(lastCalculatedPrice)}.`
+    );
 });
 
 $("saveCalcAsBouquetBtn")?.addEventListener("click", () => {
-    const selected = products.find(p => p.id === $("calcBouquetSelect")?.value);
-    const defaultName = selected ? `${selected.name} (Custom)` : "Custom Bloom Bouquet";
-    const name = prompt("Enter a name for this calculated bouquet:", defaultName);
+    const selected = products.find(
+        p => p.id === $("calcBouquetSelect")?.value
+    );
+
+    const defaultName = selected
+        ? `${selected.name} (Custom)`
+        : "Custom Bloom Bouquet";
+
+    const name = prompt(
+        "Enter a name for this calculated bouquet:",
+        defaultName
+    );
+
     if (!name || !name.trim()) return;
 
     const newBouquet = {
@@ -1180,24 +1467,35 @@ $("saveCalcAsBouquetBtn")?.addEventListener("click", () => {
     };
 
     products.unshift(newBouquet);
+
     if (saveProducts()) {
         renderPublicProducts();
         renderOverview();
         renderAdminProductLists();
         syncBouquetSelectors();
-        alert(`Saved "${newBouquet.name}" at ${formatPrice(newBouquet.price)}.`);
+
+        alert(
+            `Saved "${newBouquet.name}" at ${formatPrice(newBouquet.price)}.`
+        );
     }
 });
 
 $("logCalcExpenseBtn")?.addEventListener("click", () => {
-    const totalCost = lastCalculatedUnitCost * getCalcOrderMultiplier();
+    const totalCost =
+        lastCalculatedUnitCost * getCalcOrderMultiplier();
+
     if (totalCost <= 0) {
         alert("Enter cost values before logging a production expense.");
         return;
     }
 
-    const selected = products.find(p => p.id === $("calcBouquetSelect")?.value);
-    const label = selected ? `${selected.name} production cost` : "Bouquet production cost";
+    const selected = products.find(
+        p => p.id === $("calcBouquetSelect")?.value
+    );
+
+    const label = selected
+        ? `${selected.name} production cost`
+        : "Bouquet production cost";
 
     expenses.unshift({
         id: `exp-${Date.now()}`,
@@ -1211,7 +1509,10 @@ $("logCalcExpenseBtn")?.addEventListener("click", () => {
         renderFinance();
         renderOverview();
         renderReports();
-        alert(`Logged ${formatPrice(totalCost)} under Expenses & Profits.`);
+
+        alert(
+            `Logged ${formatPrice(totalCost)} under Expenses & Profits.`
+        );
     }
 });
 
@@ -1220,9 +1521,13 @@ $("logCalcExpenseBtn")?.addEventListener("click", () => {
 ========================================== */
 
 $("orderBouquetSelect").addEventListener("change", () => {
-    const selectedOption = $("orderBouquetSelect").selectedOptions?.[0];
+    const selectedOption =
+        $("orderBouquetSelect").selectedOptions?.[0];
+
     if (selectedOption) {
-        $("orderUnitPrice").value = selectedOption.dataset.price || 0;
+        $("orderUnitPrice").value =
+            selectedOption.dataset.price || 0;
+
         delete $("orderUnitPrice").dataset.manual;
     }
 });
@@ -1233,44 +1538,67 @@ $("orderUnitPrice").addEventListener("input", () => {
 
 function renderOrders() {
     const grossTotal = orders.reduce(
-        (sum, o) => sum + (Number(o.qty) || 0) * (Number(o.unitPrice) || 0),
+        (sum, o) =>
+            sum + (Number(o.qty) || 0) * (Number(o.unitPrice) || 0),
         0
     );
-    const completedCount = orders.filter(o => o.status === "Completed").length;
-    const pendingCount = orders.filter(o => o.status !== "Completed").length;
+
+    const completedCount =
+        orders.filter(o => o.status === "Completed").length;
+
+    const pendingCount =
+        orders.filter(o => o.status !== "Completed").length;
 
     $("ordersGrossTotal").textContent = formatPrice(grossTotal);
     $("ordersCompletedCount").textContent = completedCount;
     $("ordersPendingCount").textContent = pendingCount;
 
     const listEl = $("ordersList");
+
     if (orders.length === 0) {
-        listEl.innerHTML = `<div class="empty-state">No orders recorded yet.</div>`;
+        listEl.innerHTML =
+            `<div class="empty-state">No orders recorded yet.</div>`;
         return;
     }
 
     listEl.innerHTML = orders.map(order => {
-        const lineTotal = (Number(order.qty) || 0) * (Number(order.unitPrice) || 0);
+        const lineTotal =
+            (Number(order.qty) || 0) * (Number(order.unitPrice) || 0);
+
         const isCompleted = order.status === "Completed";
-        const statusClass = isCompleted ? "status-pill" : "status-pill hidden-status";
+
+        const statusClass = isCompleted
+            ? "status-pill"
+            : "status-pill hidden-status";
 
         return `
             <div class="admin-product-row ledger-row">
                 <div>
-                    <h3>${escapeHTML(order.customer)} — ${escapeHTML(order.bouquetName)}</h3>
+                    <h3>
+                        ${escapeHTML(order.customer)} —
+                        ${escapeHTML(order.bouquetName)}
+                    </h3>
+
                     <p>
-                        Qty: ${Number(order.qty) || 0} × ${formatPrice(order.unitPrice)} ·
+                        Qty: ${Number(order.qty) || 0} ×
+                        ${formatPrice(order.unitPrice)} ·
                         Date: ${escapeHTML(order.date || "—")}
                     </p>
                 </div>
 
-                <span class="${statusClass}">${escapeHTML(order.status)} · ${formatPrice(lineTotal)}</span>
+                <span class="${statusClass}">
+                    ${escapeHTML(order.status)} · ${formatPrice(lineTotal)}
+                </span>
 
                 <div class="row-actions">
-                    <button type="button" data-order-toggle="${escapeHTML(order.id)}">
+                    <button type="button"
+                            data-order-toggle="${escapeHTML(order.id)}">
                         Mark ${isCompleted ? "Pending" : "Completed"}
                     </button>
-                    <button type="button" class="delete-btn" data-order-delete="${escapeHTML(order.id)}">
+
+                    <button type="button"
+                            class="delete-btn"
+                            data-order-delete="${escapeHTML(order.id)}">
                         Delete
                     </button>
                 </div>
@@ -1283,8 +1611,14 @@ $("orderForm").addEventListener("submit", event => {
     event.preventDefault();
 
     const bouquetId = $("orderBouquetSelect").value;
-    const matchedProduct = products.find(p => p.id === bouquetId);
-    const bouquetName = matchedProduct ? matchedProduct.name : "Custom Bouquet";
+
+    const matchedProduct = products.find(
+        p => p.id === bouquetId
+    );
+
+    const bouquetName = matchedProduct
+        ? matchedProduct.name
+        : "Custom Bouquet";
 
     const newOrder = {
         id: `ord-${Date.now()}`,
@@ -1294,39 +1628,58 @@ $("orderForm").addEventListener("submit", event => {
         qty: Math.max(1, Number($("orderQty").value) || 1),
         unitPrice: Math.max(0, Number($("orderUnitPrice").value) || 0),
         status: $("orderStatus").value || "Completed",
-        date: $("orderDate").value || new Date().toISOString().slice(0, 10)
+        date: $("orderDate").value ||
+            new Date().toISOString().slice(0, 10)
     };
 
     if (!newOrder.customer) return;
 
     orders.unshift(newOrder);
+
     if (saveOrders()) {
         renderOrders();
         renderOverview();
         renderFinance();
         renderReports();
+
         $("orderForm").reset();
+
         delete $("orderUnitPrice").dataset.manual;
+
         syncBouquetSelectors();
     }
 });
 
 document.addEventListener("click", event => {
     const toggleBtn = event.target.closest("[data-order-toggle]");
+
     if (toggleBtn) {
-        const order = orders.find(o => o.id === toggleBtn.dataset.orderToggle);
+        const order = orders.find(
+            o => o.id === toggleBtn.dataset.orderToggle
+        );
+
         if (!order) return;
-        order.status = order.status === "Completed" ? "Pending" : "Completed";
+
+        order.status =
+            order.status === "Completed" ? "Pending" : "Completed";
+
         saveOrders();
+
         renderOrders();
         renderReports();
+
         return;
     }
 
     const deleteBtn = event.target.closest("[data-order-delete]");
+
     if (deleteBtn) {
-        orders = orders.filter(o => o.id !== deleteBtn.dataset.orderDelete);
+        orders = orders.filter(
+            o => o.id !== deleteBtn.dataset.orderDelete
+        );
+
         saveOrders();
+
         renderOrders();
         renderOverview();
         renderFinance();
@@ -1341,14 +1694,23 @@ document.addEventListener("click", event => {
 function renderFinance() {
     const fin = getFinancialSummary();
 
-    $("finRevenueTotal").textContent = formatPrice(fin.totalRevenue);
-    $("finExpenseTotal").textContent = formatPrice(fin.totalExpenses);
-    $("finNetProfit").textContent = formatPrice(fin.netProfit);
-    $("finMarginCaption").textContent = `${formatPercent(fin.profitMarginPct)} profit margin`;
+    $("finRevenueTotal").textContent =
+        formatPrice(fin.totalRevenue);
+
+    $("finExpenseTotal").textContent =
+        formatPrice(fin.totalExpenses);
+
+    $("finNetProfit").textContent =
+        formatPrice(fin.netProfit);
+
+    $("finMarginCaption").textContent =
+        `${formatPercent(fin.profitMarginPct)} profit margin`;
 
     const listEl = $("expensesList");
+
     if (expenses.length === 0) {
-        listEl.innerHTML = `<div class="empty-state">No expenses logged yet.</div>`;
+        listEl.innerHTML =
+            `<div class="empty-state">No expenses logged yet.</div>`;
         return;
     }
 
@@ -1356,13 +1718,22 @@ function renderFinance() {
         <div class="admin-product-row ledger-row">
             <div>
                 <h3>${escapeHTML(exp.title)}</h3>
-                <p>${escapeHTML(exp.category || "General")} · Date: ${escapeHTML(exp.date || "—")}</p>
+                <p>
+                    ${escapeHTML(exp.category || "General")} ·
+                    Date: ${escapeHTML(exp.date || "—")}
+                </p>
             </div>
 
-            <span class="status-pill hidden-status">-${formatPrice(exp.amount)}</span>
+            <span class="status-pill hidden-status">
+                -${formatPrice(exp.amount)}
+            </span>
 
             <div class="row-actions">
-                <button type="button" class="delete-btn" data-exp-delete="${escapeHTML(exp.id)}">Delete</button>
+                <button type="button"
+                        class="delete-btn"
+                        data-exp-delete="${escapeHTML(exp.id)}">
+                    Delete
+                </button>
             </div>
         </div>
     `).join("");
@@ -1376,25 +1747,33 @@ $("expenseForm").addEventListener("submit", event => {
         title: $("expTitle").value.trim(),
         category: $("expCategory").value.trim() || "General",
         amount: Math.max(0, Number($("expAmount").value) || 0),
-        date: $("expDate").value || new Date().toISOString().slice(0, 10)
+        date: $("expDate").value ||
+            new Date().toISOString().slice(0, 10)
     };
 
     if (!newExpense.title) return;
 
     expenses.unshift(newExpense);
+
     if (saveExpenses()) {
         renderFinance();
         renderOverview();
         renderReports();
+
         $("expenseForm").reset();
     }
 });
 
 document.addEventListener("click", event => {
     const deleteBtn = event.target.closest("[data-exp-delete]");
+
     if (deleteBtn) {
-        expenses = expenses.filter(e => e.id !== deleteBtn.dataset.expDelete);
+        expenses = expenses.filter(
+            e => e.id !== deleteBtn.dataset.expDelete
+        );
+
         saveExpenses();
+
         renderFinance();
         renderOverview();
         renderReports();
@@ -1407,34 +1786,61 @@ document.addEventListener("click", event => {
 
 function renderReports() {
     const fin = getFinancialSummary();
-    const totalUnitsSold = orders.reduce((sum, o) => sum + (Number(o.qty) || 0), 0);
-    const avgOrderValue = orders.length > 0 ? fin.totalRevenue / orders.length : 0;
+
+    const totalUnitsSold = orders.reduce(
+        (sum, o) => sum + (Number(o.qty) || 0),
+        0
+    );
+
+    const avgOrderValue = orders.length > 0
+        ? fin.totalRevenue / orders.length
+        : 0;
 
     const salesByBouquet = new Map();
+
     orders.forEach(order => {
         const name = order.bouquetName || "Custom Bouquet";
-        const revenue = (Number(order.qty) || 0) * (Number(order.unitPrice) || 0);
-        const current = salesByBouquet.get(name) || { name, revenue: 0, units: 0 };
+
+        const revenue =
+            (Number(order.qty) || 0) * (Number(order.unitPrice) || 0);
+
+        const current = salesByBouquet.get(name) || {
+            name,
+            revenue: 0,
+            units: 0
+        };
+
         current.revenue += revenue;
         current.units += Number(order.qty) || 0;
+
         salesByBouquet.set(name, current);
     });
 
-    const rankedBouquets = Array.from(salesByBouquet.values()).sort(
-        (a, b) => b.revenue - a.revenue
-    );
+    const rankedBouquets =
+        Array.from(salesByBouquet.values()).sort(
+            (a, b) => b.revenue - a.revenue
+        );
 
     const topBouquet = rankedBouquets[0];
 
-    $("repRoiValue").textContent = formatPercent(fin.roiPct);
-    $("repTopBouquet").textContent = topBouquet ? topBouquet.name : "—";
+    $("repRoiValue").textContent =
+        formatPercent(fin.roiPct);
+
+    $("repTopBouquet").textContent =
+        topBouquet ? topBouquet.name : "—";
+
     $("repTopBouquetSub").textContent = topBouquet
         ? `${formatPrice(topBouquet.revenue)} · ${topBouquet.units} sold`
         : "No sales yet";
-    $("repAvgOrder").textContent = formatPrice(avgOrderValue);
-    $("repTotalUnitsSub").textContent = `${totalUnitsSold} bouquets sold`;
+
+    $("repAvgOrder").textContent =
+        formatPrice(avgOrderValue);
+
+    $("repTotalUnitsSub").textContent =
+        `${totalUnitsSold} bouquets sold`;
 
     const breakdownEl = $("reportBreakdownList");
+
     const summaryRows = [
         {
             title: "Gross Sales Revenue",
@@ -1468,8 +1874,14 @@ function renderReports() {
                 <h3>${escapeHTML(row.title)}</h3>
                 <p>${escapeHTML(row.meta)}</p>
             </div>
-            <span class="status-pill">${escapeHTML(row.badge)}</span>
-            <span class="admin-product-price">${escapeHTML(row.value)}</span>
+
+            <span class="status-pill">
+                ${escapeHTML(row.badge)}
+            </span>
+
+            <span class="admin-product-price">
+                ${escapeHTML(row.value)}
+            </span>
         </div>
     `).join("");
 }
@@ -1484,14 +1896,20 @@ $("exportReportBtn").addEventListener("click", () => {
         expenses
     };
 
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-        type: "application/json"
-    });
+    const blob = new Blob(
+        [JSON.stringify(payload, null, 2)],
+        { type: "application/json" }
+    );
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
-    link.download = `lily-of-kira-report-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download =
+        `lily-of-kira-report-${new Date().toISOString().slice(0, 10)}.json`;
+
     link.click();
+
     URL.revokeObjectURL(url);
 });
 
@@ -1513,19 +1931,36 @@ function renderAllAdminModules() {
 }
 
 function initializeWebsite() {
-    $("publicSite").hidden = false;
-    $("adminView").hidden = true;
-    $("currentYear").textContent = new Date().getFullYear();
+    const ownerSessionActive =
+        sessionStorage.getItem("lilyOfKiraOwnerSession") === "true";
+
+    $("publicSite").hidden = ownerSessionActive;
+    $("adminView").hidden = !ownerSessionActive;
+
+    $("currentYear").textContent =
+        new Date().getFullYear();
 
     const today = new Date().toISOString().slice(0, 10);
-    if ($("orderDate")) $("orderDate").value = today;
-    if ($("expDate")) $("expDate").value = today;
+
+    if ($("orderDate")) {
+        $("orderDate").value = today;
+    }
+
+    if ($("expDate")) {
+        $("expDate").value = today;
+    }
 
     renderPublicProducts();
     syncBouquetSelectors();
     syncCalculatorMaterials();
     renderCalcMaterialsList();
     recalculatePrice();
+
+    if (ownerSessionActive) {
+        showAdminSection("overviewSection");
+        renderAllAdminModules();
+    }
+
     startCloudSync();
 }
 
