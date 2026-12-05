@@ -12,6 +12,8 @@ const KEYS = {
     expenses: "lilyOfKiraExpenses"
 };
 
+const OWNER_SESSION_KEY = "lilyOfKiraOwnerSession";
+
 /*
     DEMO OWNER LOGIN
 
@@ -189,15 +191,21 @@ const starterExpenses = [
 ========================================== */
 
 let uploadedImageData = "";
+let isWritingCloud = false;
+
+function sanitizeList(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(item => item !== null && item !== undefined && typeof item === "object");
+}
 
 function loadList(storageKey, fallbackList) {
-    // Local storage is only a temporary display cache.
-    // Firebase is the source of truth and will replace this data on startup.
     try {
         const saved = localStorage.getItem(storageKey);
         if (saved !== null) {
             const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed)) return parsed;
+            if (Array.isArray(parsed)) {
+                return sanitizeList(parsed);
+            }
         }
     } catch (error) {
         console.warn(`Could not load ${storageKey} cache:`, error);
@@ -206,11 +214,24 @@ function loadList(storageKey, fallbackList) {
 }
 
 function persistList(storageKey, list) {
-    // Write to Firebase first. Cache only after Firebase confirms the write.
-    return db.ref(`lilyOfKira/${storageKey}`).set(list)
+    const cleanItems = sanitizeList(list);
+    const payload = {
+        items: cleanItems,
+        updatedAt: Date.now()
+    };
+
+    if (!db) {
+        console.error("Firebase is not available; cloud save was not possible.");
+        alert("Firebase could not be reached. Your changes were not synced. Please check your connection and try again.");
+        return Promise.resolve(false);
+    }
+
+    isWritingCloud = true;
+
+    return db.ref(`lilyOfKira/${storageKey}`).set(payload)
         .then(() => {
             try {
-                localStorage.setItem(storageKey, JSON.stringify(list));
+                localStorage.setItem(storageKey, JSON.stringify(cleanItems));
             } catch (error) {
                 console.warn("Local cache warning:", error);
             }
@@ -220,49 +241,64 @@ function persistList(storageKey, list) {
             console.error(`Cloud sync error for ${storageKey}:`, error);
             alert("Could not save to Firebase. Check your internet connection and Firebase Realtime Database rules.");
             return false;
+        })
+        .finally(() => {
+            setTimeout(() => {
+                isWritingCloud = false;
+            }, 150);
         });
 }
 
 function firebaseValueToArray(value) {
-    if (Array.isArray(value)) return value;
+    if (value && typeof value === "object" && !Array.isArray(value) && Object.prototype.hasOwnProperty.call(value, "items")) {
+        return firebaseValueToArray(value.items);
+    }
+
+    if (Array.isArray(value)) {
+        return sanitizeList(value);
+    }
 
     if (value && typeof value === "object") {
         return Object.keys(value)
+            .filter(key => /^\d+$/.test(key))
             .sort((a, b) => Number(a) - Number(b))
             .map(key => value[key])
-            .filter(item => item !== null && item !== undefined);
+            .filter(item => item !== null && item !== undefined && typeof item === "object");
     }
 
     return [];
 }
 
 function startCloudSync() {
+    if (!db) {
+        console.error("Firebase SDK is unavailable. Showing local cached data only.");
+        return;
+    }
+
     const syncMap = {
         [KEYS.products]: {
-            fallback: starterProducts,
             apply: (data) => {
-                products = data;
+                products = sanitizeList(data);
                 renderPublicProducts();
                 syncBouquetSelectors();
             }
         },
         [KEYS.inventory]: {
-            fallback: starterInventory,
             apply: (data) => {
-                inventory = data;
+                inventory = sanitizeList(data);
                 syncCalculatorMaterials();
+                renderCalcMaterialsList();
+                recalculatePrice();
             }
         },
         [KEYS.orders]: {
-            fallback: starterOrders,
             apply: (data) => {
-                orders = data;
+                orders = sanitizeList(data);
             }
         },
         [KEYS.expenses]: {
-            fallback: starterExpenses,
             apply: (data) => {
-                expenses = data;
+                expenses = sanitizeList(data);
             }
         }
     };
@@ -270,11 +306,25 @@ function startCloudSync() {
     Object.entries(syncMap).forEach(([key, config]) => {
         db.ref(`lilyOfKira/${key}`).on("value", (snapshot) => {
             if (!snapshot.exists()) {
-                // Seed only a genuinely new Firebase node.
-                // Never restore data from stale localStorage.
-                db.ref(`lilyOfKira/${key}`).set(config.fallback).catch(error => {
+                const emptyCollection = {
+                    items: [],
+                    updatedAt: Date.now()
+                };
+
+                db.ref(`lilyOfKira/${key}`).set(emptyCollection).catch(error => {
                     console.error(`Could not initialize ${key}:`, error);
                 });
+
+                try {
+                    localStorage.setItem(key, JSON.stringify([]));
+                } catch (error) {
+                    console.warn("Local cache warning:", error);
+                }
+
+                config.apply([]);
+                if ($("adminView") && !$("adminView").hidden) {
+                    renderAllAdminModules();
+                }
                 return;
             }
 
@@ -297,8 +347,6 @@ function startCloudSync() {
     });
 }
 
-// Data is first loaded from the local cache for an immediate display.
-// Firebase listeners replace this temporary data with the cloud data.
 let products = loadList(KEYS.products, starterProducts);
 let inventory = loadList(KEYS.inventory, starterInventory);
 let orders = loadList(KEYS.orders, starterOrders);
@@ -440,7 +488,7 @@ function renderPublicProducts() {
 
     if (!featuredGrid) return;
 
-    const published = products.filter(product => product.published);
+    const published = sanitizeList(products).filter(product => product.published);
 
     if (published.length === 0) {
         featuredGrid.innerHTML = `
@@ -466,7 +514,7 @@ function renderPublicProducts() {
 }
 
 function showProductDetails(productId) {
-    const product = products.find(item => item.id === productId);
+    const product = sanitizeList(products).find(item => item.id === productId);
 
     if (!product || !product.published) return;
 
@@ -563,6 +611,7 @@ document.querySelectorAll("#mainNav a").forEach(link => {
 ========================================== */
 
 function openAdminDashboard() {
+    localStorage.setItem(OWNER_SESSION_KEY, "true");
     $("publicSite").hidden = true;
     $("adminView").hidden = false;
 
@@ -571,8 +620,8 @@ function openAdminDashboard() {
 }
 
 function closeAdminDashboard() {
-    // This is a demo front-end login. Use Firebase Authentication for real security.
-    sessionStorage.removeItem("lilyOfKiraOwnerSession");
+    localStorage.removeItem(OWNER_SESSION_KEY);
+    sessionStorage.removeItem(OWNER_SESSION_KEY);
 
     $("adminView").hidden = true;
     $("publicSite").hidden = false;
@@ -596,8 +645,6 @@ $("loginForm").addEventListener("submit", event => {
     const password = $("password").value;
 
     if (username === OWNER_USERNAME && password === OWNER_PASSWORD) {
-        sessionStorage.setItem("lilyOfKiraOwnerSession", "true");
-
         closeModal("loginModal");
         openAdminDashboard();
     } else {
@@ -634,13 +681,16 @@ document.querySelectorAll("[data-section]").forEach(button => {
 ========================================== */
 
 function getFinancialSummary() {
-    const totalRevenue = orders.reduce(
+    const validOrders = sanitizeList(orders);
+    const validExpenses = sanitizeList(expenses);
+
+    const totalRevenue = validOrders.reduce(
         (sum, order) =>
             sum + (Number(order.qty) || 0) * (Number(order.unitPrice) || 0),
         0
     );
 
-    const totalExpenses = expenses.reduce(
+    const totalExpenses = validExpenses.reduce(
         (sum, exp) => sum + (Number(exp.amount) || 0),
         0
     );
@@ -664,17 +714,19 @@ function getFinancialSummary() {
 }
 
 function renderOverview() {
-    const publishedCount = products.filter(p => p.published).length;
-    const hiddenCount = products.length - publishedCount;
+    const validProducts = sanitizeList(products);
+    const validOrders = sanitizeList(orders);
+    const publishedCount = validProducts.filter(p => p.published).length;
+    const hiddenCount = validProducts.length - publishedCount;
     const fin = getFinancialSummary();
 
-    $("totalCount").textContent = products.length;
+    $("totalCount").textContent = validProducts.length;
 
     $("overviewPublishedCaption").textContent =
         `${publishedCount} published · ${hiddenCount} hidden`;
 
     $("overviewSalesTotal").textContent = formatPrice(fin.totalRevenue);
-    $("overviewOrdersCaption").textContent = `${orders.length} orders recorded`;
+    $("overviewOrdersCaption").textContent = `${validOrders.length} orders recorded`;
 
     $("overviewNetProfit").textContent = formatPrice(fin.netProfit);
     $("overviewRoiCaption").textContent = `${formatPercent(fin.roiPct)} ROI`;
@@ -685,28 +737,30 @@ function renderOverview() {
 ========================================== */
 
 function renderInventory() {
-    const lowStockItems = inventory.filter(
+    const validInventory = sanitizeList(inventory);
+
+    const lowStockItems = validInventory.filter(
         item => (Number(item.qty) || 0) <= (Number(item.reorder) || 0)
     );
 
-    const totalStockValue = inventory.reduce(
+    const totalStockValue = validInventory.reduce(
         (sum, item) =>
             sum + (Number(item.qty) || 0) * (Number(item.unitCost) || 0),
         0
     );
 
-    $("invItemCount").textContent = inventory.length;
+    $("invItemCount").textContent = validInventory.length;
     $("invLowCount").textContent = lowStockItems.length;
     $("invTotalValue").textContent = formatPrice(totalStockValue);
 
     const listEl = $("inventoryList");
 
-    if (inventory.length === 0) {
+    if (validInventory.length === 0) {
         listEl.innerHTML = `<div class="empty-state">No inventory items yet.</div>`;
         return;
     }
 
-    listEl.innerHTML = inventory.map(item => {
+    listEl.innerHTML = validInventory.map(item => {
         const isLow =
             (Number(item.qty) || 0) <= (Number(item.reorder) || 0);
 
@@ -764,16 +818,24 @@ $("inventoryForm").addEventListener("submit", event => {
 
     if (!newItem.name) return;
 
+    const previousInventory = [...inventory];
     inventory.unshift(newItem);
+    renderInventory();
+    syncCalculatorMaterials();
+    renderCalcMaterialsList();
+    recalculatePrice();
 
-    if (saveInventory()) {
-        renderInventory();
-        syncCalculatorMaterials();
-        renderCalcMaterialsList();
-        recalculatePrice();
-
+    saveInventory().then(saved => {
+        if (!saved) {
+            inventory = previousInventory;
+            renderInventory();
+            syncCalculatorMaterials();
+            renderCalcMaterialsList();
+            recalculatePrice();
+            return;
+        }
         $("inventoryForm").reset();
-    }
+    });
 });
 
 document.addEventListener("click", event => {
@@ -782,16 +844,25 @@ document.addEventListener("click", event => {
     if (adjustBtn) {
         const id = adjustBtn.dataset.invAdjust;
         const delta = Number(adjustBtn.dataset.delta) || 0;
-        const item = inventory.find(entry => entry.id === id);
+        const item = sanitizeList(inventory).find(entry => entry.id === id);
 
         if (!item) return;
 
+        const previousInventory = sanitizeList(inventory).map(entry => ({ ...entry }));
         item.qty = Math.max(0, (Number(item.qty) || 0) + delta);
 
-        saveInventory();
         renderInventory();
         syncCalculatorMaterials();
         recalculatePrice();
+
+        saveInventory().then(saved => {
+            if (!saved) {
+                inventory = previousInventory;
+                renderInventory();
+                syncCalculatorMaterials();
+                recalculatePrice();
+            }
+        });
 
         return;
     }
@@ -800,14 +871,24 @@ document.addEventListener("click", event => {
 
     if (deleteBtn) {
         const id = deleteBtn.dataset.invDelete;
+        const previousInventory = [...inventory];
 
-        inventory = inventory.filter(entry => entry.id !== id);
+        inventory = sanitizeList(inventory).filter(entry => entry.id !== id);
 
-        saveInventory();
         renderInventory();
         syncCalculatorMaterials();
         renderCalcMaterialsList();
         recalculatePrice();
+
+        saveInventory().then(saved => {
+            if (!saved) {
+                inventory = previousInventory;
+                renderInventory();
+                syncCalculatorMaterials();
+                renderCalcMaterialsList();
+                recalculatePrice();
+            }
+        });
     }
 });
 
@@ -818,8 +899,9 @@ document.addEventListener("click", event => {
 function renderAdminProductLists() {
     const dashboardList = $("dashboardProductList");
     const adminList = $("adminProductList");
+    const validProducts = sanitizeList(products);
 
-    if (products.length === 0) {
+    if (validProducts.length === 0) {
         const empty = `
             <div class="empty-state">
                 No bouquets added yet. Start by adding your first creation. ♡
@@ -874,27 +956,28 @@ function renderAdminProductLists() {
     };
 
     dashboardList.innerHTML =
-        products.map(item => buildRow(item, false)).join("");
+        validProducts.map(item => buildRow(item, false)).join("");
 
     adminList.innerHTML =
-        products.map(item => buildRow(item, true)).join("");
+        validProducts.map(item => buildRow(item, true)).join("");
 }
 
 function syncBouquetSelectors() {
     const calcSelect = $("calcBouquetSelect");
     const orderSelect = $("orderBouquetSelect");
     const currentOrderVal = orderSelect.value;
+    const validProducts = sanitizeList(products);
 
     calcSelect.innerHTML =
         `<option value="">-- Custom calculation --</option>` +
-        products.map(p => `
+        validProducts.map(p => `
             <option value="${escapeHTML(p.id)}">
                 ${escapeHTML(p.name)} (${formatPrice(p.price)})
             </option>
         `).join("");
 
-    orderSelect.innerHTML = products.length
-        ? products.map(p => `
+    orderSelect.innerHTML = validProducts.length
+        ? validProducts.map(p => `
             <option value="${escapeHTML(p.id)}"
                     data-price="${Number(p.price) || 0}">
                 ${escapeHTML(p.name)}
@@ -902,7 +985,7 @@ function syncBouquetSelectors() {
         `).join("")
         : `<option value="" data-price="0">Custom Bouquet</option>`;
 
-    if (currentOrderVal && products.some(p => p.id === currentOrderVal)) {
+    if (currentOrderVal && validProducts.some(p => p.id === currentOrderVal)) {
         orderSelect.value = currentOrderVal;
     }
 
@@ -982,6 +1065,7 @@ $("productForm").addEventListener("submit", event => {
     }
 
     const previousProducts = [...products];
+    products = sanitizeList(products);
 
     if (id) {
         const index = products.findIndex(product => product.id === id);
@@ -993,20 +1077,24 @@ $("productForm").addEventListener("submit", event => {
         products.unshift(productData);
     }
 
-    if (!saveProducts()) {
-        products = previousProducts;
-        return;
-    }
+    saveProducts().then(saved => {
+        if (!saved) {
+            products = previousProducts;
+            renderPublicProducts();
+            renderAllAdminModules();
+            return;
+        }
 
-    renderPublicProducts();
-    renderOverview();
-    renderAdminProductLists();
-    syncBouquetSelectors();
+        renderPublicProducts();
+        renderOverview();
+        renderAdminProductLists();
+        syncBouquetSelectors();
 
-    closeModal("productEditor");
+        closeModal("productEditor");
 
-    uploadedImageData = "";
-    $("productForm").reset();
+        uploadedImageData = "";
+        $("productForm").reset();
+    });
 });
 
 document.addEventListener("click", event => {
@@ -1014,7 +1102,7 @@ document.addEventListener("click", event => {
     const deleteButton = event.target.closest("[data-delete]");
 
     if (editButton) {
-        const product = products.find(
+        const product = sanitizeList(products).find(
             item => item.id === editButton.dataset.edit
         );
 
@@ -1025,7 +1113,7 @@ document.addEventListener("click", event => {
 
     if (deleteButton) {
         const productId = deleteButton.dataset.delete;
-        const product = products.find(item => item.id === productId);
+        const product = sanitizeList(products).find(item => item.id === productId);
 
         if (!product) return;
 
@@ -1037,7 +1125,7 @@ document.addEventListener("click", event => {
 
         const previousProducts = [...products];
 
-        products = products.filter(item => item.id !== productId);
+        products = sanitizeList(products).filter(item => item.id !== productId);
 
         renderPublicProducts();
         renderOverview();
@@ -1082,7 +1170,9 @@ function syncCalculatorMaterials() {
 
     if (!select) return;
 
-    if (!Array.isArray(inventory) || inventory.length === 0) {
+    const validInventory = sanitizeList(inventory);
+
+    if (validInventory.length === 0) {
         select.innerHTML = `
             <option value="">
                 -- No inventory items yet (enter manual material cost below) --
@@ -1093,7 +1183,7 @@ function syncCalculatorMaterials() {
 
     select.innerHTML = `
         <option value="">-- Select material from inventory --</option>
-    ` + inventory.map(item => {
+    ` + validInventory.map(item => {
         const unitCost = Number(item.unitCost) || 0;
         const unit = escapeHTML(item.unit || "pcs");
         const qty = Number(item.qty) || 0;
@@ -1108,7 +1198,7 @@ function syncCalculatorMaterials() {
 }
 
 function getLiveMaterialLineCost(entry) {
-    const invItem = inventory.find(i => i.id === entry.inventoryId);
+    const invItem = sanitizeList(inventory).find(i => i.id === entry.inventoryId);
 
     const unitCost = invItem
         ? (Number(invItem.unitCost) || 0)
@@ -1325,7 +1415,7 @@ $("addCalcMaterialBtn")?.addEventListener("click", () => {
         return;
     }
 
-    const item = inventory.find(i => i.id === invId);
+    const item = sanitizeList(inventory).find(i => i.id === invId);
 
     if (!item) return;
 
@@ -1390,7 +1480,7 @@ document.addEventListener("click", event => {
 });
 
 $("calcBouquetSelect")?.addEventListener("change", () => {
-    const selected = products.find(
+    const selected = sanitizeList(products).find(
         p => p.id === $("calcBouquetSelect").value
     );
 
@@ -1420,25 +1510,34 @@ $("applyCalcToBouquetBtn")?.addEventListener("click", () => {
         return;
     }
 
-    const product = products.find(p => p.id === targetId);
+    const product = sanitizeList(products).find(p => p.id === targetId);
 
     if (!product) return;
 
+    const previousProducts = sanitizeList(products).map(p => ({ ...p }));
     product.price = lastCalculatedPrice;
-
-    saveProducts();
 
     renderPublicProducts();
     renderAdminProductLists();
     syncBouquetSelectors();
 
-    alert(
-        `Updated "${product.name}" price to ${formatPrice(lastCalculatedPrice)}.`
-    );
+    saveProducts().then(saved => {
+        if (!saved) {
+            products = previousProducts;
+            renderPublicProducts();
+            renderAdminProductLists();
+            syncBouquetSelectors();
+            return;
+        }
+
+        alert(
+            `Updated "${product.name}" price to ${formatPrice(lastCalculatedPrice)}.`
+        );
+    });
 });
 
 $("saveCalcAsBouquetBtn")?.addEventListener("click", () => {
-    const selected = products.find(
+    const selected = sanitizeList(products).find(
         p => p.id === $("calcBouquetSelect")?.value
     );
 
@@ -1466,18 +1565,28 @@ $("saveCalcAsBouquetBtn")?.addEventListener("click", () => {
         published: true
     };
 
+    const previousProducts = [...products];
+    products = sanitizeList(products);
     products.unshift(newBouquet);
+    renderPublicProducts();
+    renderOverview();
+    renderAdminProductLists();
+    syncBouquetSelectors();
 
-    if (saveProducts()) {
-        renderPublicProducts();
-        renderOverview();
-        renderAdminProductLists();
-        syncBouquetSelectors();
+    saveProducts().then(saved => {
+        if (!saved) {
+            products = previousProducts;
+            renderPublicProducts();
+            renderOverview();
+            renderAdminProductLists();
+            syncBouquetSelectors();
+            return;
+        }
 
         alert(
             `Saved "${newBouquet.name}" at ${formatPrice(newBouquet.price)}.`
         );
-    }
+    });
 });
 
 $("logCalcExpenseBtn")?.addEventListener("click", () => {
@@ -1489,7 +1598,7 @@ $("logCalcExpenseBtn")?.addEventListener("click", () => {
         return;
     }
 
-    const selected = products.find(
+    const selected = sanitizeList(products).find(
         p => p.id === $("calcBouquetSelect")?.value
     );
 
@@ -1497,6 +1606,8 @@ $("logCalcExpenseBtn")?.addEventListener("click", () => {
         ? `${selected.name} production cost`
         : "Bouquet production cost";
 
+    const previousExpenses = [...expenses];
+    expenses = sanitizeList(expenses);
     expenses.unshift({
         id: `exp-${Date.now()}`,
         title: label,
@@ -1505,15 +1616,23 @@ $("logCalcExpenseBtn")?.addEventListener("click", () => {
         date: new Date().toISOString().slice(0, 10)
     });
 
-    if (saveExpenses()) {
-        renderFinance();
-        renderOverview();
-        renderReports();
+    renderFinance();
+    renderOverview();
+    renderReports();
+
+    saveExpenses().then(saved => {
+        if (!saved) {
+            expenses = previousExpenses;
+            renderFinance();
+            renderOverview();
+            renderReports();
+            return;
+        }
 
         alert(
             `Logged ${formatPrice(totalCost)} under Expenses & Profits.`
         );
-    }
+    });
 });
 
 /* ==========================================
@@ -1537,17 +1656,19 @@ $("orderUnitPrice").addEventListener("input", () => {
 });
 
 function renderOrders() {
-    const grossTotal = orders.reduce(
+    const validOrders = sanitizeList(orders);
+
+    const grossTotal = validOrders.reduce(
         (sum, o) =>
             sum + (Number(o.qty) || 0) * (Number(o.unitPrice) || 0),
         0
     );
 
     const completedCount =
-        orders.filter(o => o.status === "Completed").length;
+        validOrders.filter(o => o.status === "Completed").length;
 
     const pendingCount =
-        orders.filter(o => o.status !== "Completed").length;
+        validOrders.filter(o => o.status !== "Completed").length;
 
     $("ordersGrossTotal").textContent = formatPrice(grossTotal);
     $("ordersCompletedCount").textContent = completedCount;
@@ -1555,13 +1676,13 @@ function renderOrders() {
 
     const listEl = $("ordersList");
 
-    if (orders.length === 0) {
+    if (validOrders.length === 0) {
         listEl.innerHTML =
             `<div class="empty-state">No orders recorded yet.</div>`;
         return;
     }
 
-    listEl.innerHTML = orders.map(order => {
+    listEl.innerHTML = validOrders.map(order => {
         const lineTotal =
             (Number(order.qty) || 0) * (Number(order.unitPrice) || 0);
 
@@ -1612,7 +1733,7 @@ $("orderForm").addEventListener("submit", event => {
 
     const bouquetId = $("orderBouquetSelect").value;
 
-    const matchedProduct = products.find(
+    const matchedProduct = sanitizeList(products).find(
         p => p.id === bouquetId
     );
 
@@ -1634,39 +1755,54 @@ $("orderForm").addEventListener("submit", event => {
 
     if (!newOrder.customer) return;
 
+    const previousOrders = [...orders];
+    orders = sanitizeList(orders);
     orders.unshift(newOrder);
+    renderOrders();
+    renderOverview();
+    renderFinance();
+    renderReports();
 
-    if (saveOrders()) {
-        renderOrders();
-        renderOverview();
-        renderFinance();
-        renderReports();
+    saveOrders().then(saved => {
+        if (!saved) {
+            orders = previousOrders;
+            renderOrders();
+            renderOverview();
+            renderFinance();
+            renderReports();
+            return;
+        }
 
         $("orderForm").reset();
-
         delete $("orderUnitPrice").dataset.manual;
-
         syncBouquetSelectors();
-    }
+    });
 });
 
 document.addEventListener("click", event => {
     const toggleBtn = event.target.closest("[data-order-toggle]");
 
     if (toggleBtn) {
-        const order = orders.find(
+        const order = sanitizeList(orders).find(
             o => o.id === toggleBtn.dataset.orderToggle
         );
 
         if (!order) return;
 
+        const previousOrders = sanitizeList(orders).map(entry => ({ ...entry }));
         order.status =
             order.status === "Completed" ? "Pending" : "Completed";
 
-        saveOrders();
-
         renderOrders();
         renderReports();
+
+        saveOrders().then(saved => {
+            if (!saved) {
+                orders = previousOrders;
+                renderOrders();
+                renderReports();
+            }
+        });
 
         return;
     }
@@ -1674,16 +1810,25 @@ document.addEventListener("click", event => {
     const deleteBtn = event.target.closest("[data-order-delete]");
 
     if (deleteBtn) {
-        orders = orders.filter(
+        const previousOrders = [...orders];
+        orders = sanitizeList(orders).filter(
             o => o.id !== deleteBtn.dataset.orderDelete
         );
-
-        saveOrders();
 
         renderOrders();
         renderOverview();
         renderFinance();
         renderReports();
+
+        saveOrders().then(saved => {
+            if (!saved) {
+                orders = previousOrders;
+                renderOrders();
+                renderOverview();
+                renderFinance();
+                renderReports();
+            }
+        });
     }
 });
 
@@ -1693,6 +1838,7 @@ document.addEventListener("click", event => {
 
 function renderFinance() {
     const fin = getFinancialSummary();
+    const validExpenses = sanitizeList(expenses);
 
     $("finRevenueTotal").textContent =
         formatPrice(fin.totalRevenue);
@@ -1708,13 +1854,13 @@ function renderFinance() {
 
     const listEl = $("expensesList");
 
-    if (expenses.length === 0) {
+    if (validExpenses.length === 0) {
         listEl.innerHTML =
             `<div class="empty-state">No expenses logged yet.</div>`;
         return;
     }
 
-    listEl.innerHTML = expenses.map(exp => `
+    listEl.innerHTML = validExpenses.map(exp => `
         <div class="admin-product-row ledger-row">
             <div>
                 <h3>${escapeHTML(exp.title)}</h3>
@@ -1753,30 +1899,47 @@ $("expenseForm").addEventListener("submit", event => {
 
     if (!newExpense.title) return;
 
+    const previousExpenses = [...expenses];
+    expenses = sanitizeList(expenses);
     expenses.unshift(newExpense);
+    renderFinance();
+    renderOverview();
+    renderReports();
 
-    if (saveExpenses()) {
-        renderFinance();
-        renderOverview();
-        renderReports();
+    saveExpenses().then(saved => {
+        if (!saved) {
+            expenses = previousExpenses;
+            renderFinance();
+            renderOverview();
+            renderReports();
+            return;
+        }
 
         $("expenseForm").reset();
-    }
+    });
 });
 
 document.addEventListener("click", event => {
     const deleteBtn = event.target.closest("[data-exp-delete]");
 
     if (deleteBtn) {
-        expenses = expenses.filter(
+        const previousExpenses = [...expenses];
+        expenses = sanitizeList(expenses).filter(
             e => e.id !== deleteBtn.dataset.expDelete
         );
-
-        saveExpenses();
 
         renderFinance();
         renderOverview();
         renderReports();
+
+        saveExpenses().then(saved => {
+            if (!saved) {
+                expenses = previousExpenses;
+                renderFinance();
+                renderOverview();
+                renderReports();
+            }
+        });
     }
 });
 
@@ -1786,19 +1949,21 @@ document.addEventListener("click", event => {
 
 function renderReports() {
     const fin = getFinancialSummary();
+    const validOrders = sanitizeList(orders);
+    const validExpenses = sanitizeList(expenses);
 
-    const totalUnitsSold = orders.reduce(
+    const totalUnitsSold = validOrders.reduce(
         (sum, o) => sum + (Number(o.qty) || 0),
         0
     );
 
-    const avgOrderValue = orders.length > 0
-        ? fin.totalRevenue / orders.length
+    const avgOrderValue = validOrders.length > 0
+        ? fin.totalRevenue / validOrders.length
         : 0;
 
     const salesByBouquet = new Map();
 
-    orders.forEach(order => {
+    validOrders.forEach(order => {
         const name = order.bouquetName || "Custom Bouquet";
 
         const revenue =
@@ -1844,13 +2009,13 @@ function renderReports() {
     const summaryRows = [
         {
             title: "Gross Sales Revenue",
-            meta: `Across ${orders.length} orders (${totalUnitsSold} units)`,
+            meta: `Across ${validOrders.length} orders (${totalUnitsSold} units)`,
             value: formatPrice(fin.totalRevenue),
             badge: "Revenue"
         },
         {
             title: "Total Logged Expenses",
-            meta: `Across ${expenses.length} expense entries`,
+            meta: `Across ${validExpenses.length} expense entries`,
             value: formatPrice(fin.totalExpenses),
             badge: "Expenses"
         },
@@ -1887,13 +2052,18 @@ function renderReports() {
 }
 
 $("exportReportBtn").addEventListener("click", () => {
+    const validProducts = sanitizeList(products);
+    const validInventory = sanitizeList(inventory);
+    const validOrders = sanitizeList(orders);
+    const validExpenses = sanitizeList(expenses);
+
     const payload = {
         exportedAt: new Date().toISOString(),
         summary: getFinancialSummary(),
-        productsCount: products.length,
-        inventory,
-        orders,
-        expenses
+        productsCount: validProducts.length,
+        inventory: validInventory,
+        orders: validOrders,
+        expenses: validExpenses
     };
 
     const blob = new Blob(
@@ -1932,7 +2102,12 @@ function renderAllAdminModules() {
 
 function initializeWebsite() {
     const ownerSessionActive =
-        sessionStorage.getItem("lilyOfKiraOwnerSession") === "true";
+        localStorage.getItem(OWNER_SESSION_KEY) === "true" ||
+        sessionStorage.getItem(OWNER_SESSION_KEY) === "true";
+
+    if (ownerSessionActive) {
+        localStorage.setItem(OWNER_SESSION_KEY, "true");
+    }
 
     $("publicSite").hidden = ownerSessionActive;
     $("adminView").hidden = !ownerSessionActive;
