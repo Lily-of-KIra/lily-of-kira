@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lily of Kira — Handcrafted Bouquets</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="publicSite">
+
+    <header class="topbar">
+        <a href="#" class="brand">
+            <img src="images/logo.png" alt="Lily of Kira Logo" class="brand-logo">
+            <div>
+                <strong>Lily of Kira</strong>
+                <small>HANDCRAFTED BOUQUETS</small>
+            </div>
+        </a>
+
+        <nav class="main-nav" id="mainNav">
+            <a href="#home">Home</a>
+            <a href="#collection">Collection</a>
+            <a href="#contact">Contact</a>
+        </nav>
+
+        <div class="header-actions">
+            <button class="customer-btn" id="customerBtn">
+                <span>♡</span> View Bouquets
+            </button>
+
+            <button class="admin-icon-btn" id="loginBtn" title="Owner Login" aria-label="Owner Login">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+            </button>
+
+            <button class="mobile-menu-btn" id="mobileMenu" aria-label="Toggle Menu">☰</button>
+        </div>
+    </header>
+
+    <section class="hero" id="home">
+        <div class="hero-content">
+            <div class="eyebrow">
+                <span></span>
+                BOUQUETS CRAFTED BY HAND
+            </div>
+
+            <h1>
+                Blooms that<br>
+                <em>stay</em> forever.
+            </h1>
+
+            <p class="hero-description">
+                Delicate handmade floral arrangements crafted with care and warmth,
+                made for meaningful gifts, celebrations, and everyday moments.
+            </p>
+
+            <div class="hero-actions">
+                <a href="#collection" class="primary-btn">
+                    Explore Collection <span>♡</span>
+                </a>
+
+                <a href="#contact" class="text-btn">
+                    Get in Touch
+                </a>
+            </div>
+
+            <div class="hero-note">
+                <span class="note-star">✿</span>
+                HANDMADE WITH LOVE &amp; CARE
+            </div>
+        </div>
+
+        <div class="hero-visual">
+            <div class="hero-glow"></div>
+            <div class="hero-orbit orbit-one"></div>
+            <div class="hero-orbit orbit-two"></div>
+
+            <div class="three-stage" id="threeStage">
+                <img src="images/kira.png" alt="Kira Handcrafted Bouquet" class="kira-hero-image">
+            </div>
+
+            <div class="floating-label label-top">
+                <span>✿</span>
+                <div>
+                    <strong>Handcrafted</strong>
+                    <small>Made one by one</small>
+                </div>
+            </div>
+
+            <div class="floating-label label-bottom">
+                <span>♡</span>
+                <div>
+                    <strong>Made to Gift</strong>
+                    <small>Sweet &amp; memorable</small>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="section-divider">
+        <span></span>
+        ✿
+        <span></span>
+    </div>
+
+    <section class="collection-section" id="collection">
+        <div class="collection-heading">
+            <div>
+                <div class="section-label">FEATURED CREATIONS</div>
+                <h2>Bouquets made with <em>heart.</em></h2>
+            </div>
+
+            <p>
+                Explore our handcrafted creations made to bring a little softness
+                and joy to someone special.
+            </p>
+        </div>
+
+        <div class="floating-collection" id="featuredGrid">
+            <div class="loading-message">Loading bouquets...</div>
+        </div>
+
+        <div class="collection-bottom">
+            <span>LILY OF KIRA · HANDMADE WITH LOVE</span>
+
+            <button class="outline-btn" id="viewAllBtn">
+                View Full Bouquet Collection ↗
+            </button>
+        </div>
+    </section>
+
+    <section class="contact-section" id="contact">
+        <div class="section-label">GET IN TOUCH</div>
+        <h2>Looking for a bouquet<br>for a <em>special moment?</em></h2>
+        <p>
+            Whether it's a birthday, anniversary, graduation, or a simple surprise,
+            we'd love to craft something special for you.
+        </p>
+
+        <a href="https://www.facebook.com/nick.sycon" class="primary-btn">
+            Message Lily of Kira <span>♡</span>
+        </a>
+
+        <div class="contact-decoration">✿</div>
+    </section>
+
+    <footer class="footer">
+        <div class="footer-brand">
+            <img src="images/logo.png" alt="Lily of Kira Logo" class="brand-logo">
+            <div>
+                <strong>Lily of Kira</strong>
+                <small>HANDCRAFTED BOUQUETS</small>
+            </div>
+        </div>
+
+        <p>Handmade bouquets crafted with warmth, care, and attention to detail.</p>
+
+        <div class="copyright">
+            © <span id="currentYear"></span> Lily of Kira. All rights reserved.
+        </div>
+    </footer>
+
+</div>
+
+<!-- OWNER LOGIN MODAL -->
+<div class="modal-overlay" id="loginModal" aria-hidden="true">
+    <div class="modal-box login-modal">
+        <button class="modal-close" data-close="loginModal" aria-label="Close">×</button>
+
+        <div class="login-flower">
+            <img src="images/logo.png" alt="Lily of Kira Logo">
+        </div>
+        <div class="section-label">OWNER ACCESS</div>
+        <h2>Welcome <em>back.</em></h2>
+        <p class="modal-subtitle">Sign in to manage Lily of Kira bouquets, inventory, pricing, and sales.</p>
+
+        <form id="loginForm">
+            <label for="username">Username</label>
+            <input type="text" id="username" placeholder="Enter username" autocomplete="username" required>
+
+            <label for="password">Password</label>
+            <input type="password" id="password" placeholder="Enter password" autocomplete="current-password" required>
+
+            <p class="form-error" id="loginError"></p>
+
+            <button type="submit" class="primary-btn full-btn">
+                Enter Dashboard <span>♡</span>
+            </button>
+        </form>
+
+        <small class="login-footnote">
+            Demo login: <strong>owner</strong> / <strong>lily123</strong>
+        </small>
+    </div>
+</div>
+
+<!-- FULL CUSTOMER COLLECTION MODAL -->
+<div class="modal-overlay" id="customerModal" aria-hidden="true">
+    <div class="modal-box catalog-modal">
+        <button class="modal-close" data-close="customerModal" aria-label="Close">×</button>
+
+        <div class="section-label">FULL COLLECTION</div>
+        <h2>All <em>Bouquets.</em></h2>
+        <p class="modal-subtitle">Browse our handcrafted arrangements.</p>
+
+        <div class="catalog-grid" id="catalogGrid"></div>
+    </div>
+</div>
+
+<!-- BOUQUET DETAILS MODAL -->
+<div class="modal-overlay" id="detailsModal" aria-hidden="true">
+    <div class="modal-box details-modal">
+        <button class="modal-close" data-close="detailsModal" aria-label="Close">×</button>
+        <div id="productDetails"></div>
+    </div>
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div id="adminView" hidden>
+    <header class="admin-top">
+        <a href="#" class="brand">
+            <img src="images/logo.png" alt="Lily of Kira Logo" class="brand-logo">
+            <div>
+                <strong>Lily of Kira</strong>
+                <small>BOUTIQUE WORKSPACE</small>
+            </div>
+        </a>
+
+        <div class="admin-top-actions">
+            <span class="owner-label">Signed in as Owner</span>
+            <button class="logout-btn" id="logoutBtn">Exit Dashboard</button>
+        </div>
+    </header>
+
+    <div class="admin-layout">
+        <aside class="admin-side">
+            <div class="admin-welcome">
+                <div class="admin-avatar">✿</div>
+                <div>
+                    <strong>Lily of Kira</strong>
+                    <small>Boutique Management</small>
+                </div>
+            </div>
+
+            <div class="sidebar-label">WORKSPACE</div>
+
+            <button class="side-link active" data-section="overviewSection">
+                <span>⌂</span> Overview
+            </button>
+
+            <button class="side-link" data-section="inventorySection">
+                <span>❖</span> Inventory Management
+            </button>
+
+            <button class="side-link" data-section="bouquetsSection">
+                <span>✿</span> Bouquet Management
+            </button>
+
+            <button class="side-link" data-section="calculatorSection">
+                <span>✦</span> Price Calculator
+            </button>
+
+            <button class="side-link" data-section="ordersSection">
+                <span>♡</span> Orders &amp; Sales
+            </button>
+
+            <button class="side-link" data-section="financeSection">
+                <span>◔</span> Expenses &amp; Profits
+            </button>
+
+            <button class="side-link" data-section="reportsSection">
+                <span>✧</span> ROI &amp; Reports
+            </button>
+
+            <div class="sidebar-bottom">
+                <span>✧</span>
+                <p>Keep creating<br>beautiful things.</p>
+            </div>
+        </aside>
+
+        <main class="admin-main">
+
+            <!-- 1. OVERVIEW SECTION -->
+            <section class="admin-section" id="overviewSection">
+                <div class="admin-page-heading">
+                    <div>
+                        <div class="section-label">BOUTIQUE SUMMARY</div>
+                        <h1>Dashboard <em>overview.</em></h1>
+                        <p>Manage bouquets, stock, pricing, orders, and business performance.</p>
+                    </div>
+
+                    <button class="primary-btn" id="quickAddBtn">
+                        + Add bouquet
+                    </button>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-icon">✿</span>
+                        <small>Total bouquets</small>
+                        <strong id="totalCount">0</strong>
+                        <span class="stat-caption" id="overviewPublishedCaption">0 published · 0 hidden</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">♡</span>
+                        <small>Total sales revenue</small>
+                        <strong id="overviewSalesTotal">₱0.00</strong>
+                        <span class="stat-caption" id="overviewOrdersCaption">0 orders recorded</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">✧</span>
+                        <small>Net profit &amp; ROI</small>
+                        <strong id="overviewNetProfit">₱0.00</strong>
+                        <span class="stat-caption" id="overviewRoiCaption">0.0% ROI</span>
+                    </div>
+                </div>
+
+                <div class="admin-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="section-label">RECENT PRODUCTS</div>
+                            <h2>Your bouquet collection</h2>
+                        </div>
+
+                        <button class="small-outline-btn" data-section="bouquetsSection">
+                            Manage bouquets ↗
+                        </button>
+                    </div>
+
+                    <div class="admin-product-list" id="dashboardProductList"></div>
+                </div>
+            </section>
+
+            <!-- 2. INVENTORY MANAGEMENT SECTION -->
+            <section class="admin-section" id="inventorySection" hidden>
+                <div class="admin-page-heading">
+                    <div>
+                        <div class="section-label">STOCK &amp; SUPPLIES</div>
+                        <h1>Inventory <em>management.</em></h1>
+                        <p>Track crepe paper, yarn, wrappers, ribbons, and low-stock alerts.</p>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-icon">❖</span>
+                        <small>Tracked materials</small>
+                        <strong id="invItemCount">0</strong>
+                        <span class="stat-caption">Active stock entries</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">!</span>
+                        <small>Low stock alerts</small>
+                        <strong id="invLowCount">0</strong>
+                        <span class="stat-caption">At or below reorder level</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">₱</span>
+                        <small>Inventory value</small>
+                        <strong id="invTotalValue">₱0.00</strong>
+                        <span class="stat-caption">Estimated stock on hand</span>
+                    </div>
+                </div>
+
+                <div class="admin-panel" style="margin-bottom: 24px;">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="section-label">ADD MATERIAL</div>
+                            <h2>Add stock item</h2>
+                        </div>
+                    </div>
+
+                    <form id="inventoryForm" class="admin-grid-form">
+                        <div class="form-row">
+                            <div>
+                                <label for="invName">Material Name</label>
+                                <input type="text" id="invName" placeholder="e.g. Blush crepe paper roll" required>
+                            </div>
+                            <div>
+                                <label for="invCategory">Category</label>
+                                <input type="text" id="invCategory" placeholder="Flowers, Wrapper, Ribbon">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="invQty">Quantity in Stock</label>
+                                <input type="number" id="invQty" min="0" step="1" placeholder="10" required>
+                            </div>
+                            <div>
+                                <label for="invReorder">Low Stock Alert At</label>
+                                <input type="number" id="invReorder" min="0" step="1" placeholder="5" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="invUnitCost">Unit Cost (₱)</label>
+                                <input type="number" id="invUnitCost" min="0" step="0.01" placeholder="35" required>
+                            </div>
+                            <div>
+                                <label for="invUnit">Unit Label</label>
+                                <input type="text" id="invUnit" placeholder="rolls, skeins, sheets">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="primary-btn">+ Save Material</button>
+                    </form>
+                </div>
+
+                <div class="admin-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="section-label">CURRENT STOCK</div>
+                            <h2>Materials &amp; supplies</h2>
+                        </div>
+                    </div>
+
+                    <div class="admin-product-list" id="inventoryList"></div>
+                </div>
+            </section>
+
+            <!-- 3. BOUQUET MANAGEMENT SECTION -->
+            <section class="admin-section" id="bouquetsSection" hidden>
+                <div class="admin-page-heading">
+                    <div>
+                        <div class="section-label">CATALOG CONTROL</div>
+                        <h1>Bouquet <em>management.</em></h1>
+                        <p>Create, edit, publish or hide, and organize bouquets shown to customers.</p>
+                    </div>
+
+                    <button class="primary-btn" id="addProductBtn">
+                        + Add new bouquet
+                    </button>
+                </div>
+
+                <div class="admin-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="section-label">ALL BOUQUETS</div>
+                            <h2>Manage your collection</h2>
+                        </div>
+                    </div>
+
+                    <div class="admin-product-list" id="adminProductList"></div>
+                </div>
+            </section>
+
+            <!-- 4. PRICE CALCULATOR SECTION -->
+            <section class="admin-section" id="calculatorSection" hidden>
+                <div class="admin-page-heading">
+                    <div>
+                        <div class="section-label">COSTING &amp; PRICING</div>
+                        <h1>Price <em>calculator.</em></h1>
+                        <p>Calculate material, labor, packaging, and overhead costs to set healthy selling prices.</p>
+                    </div>
+                </div>
+
+                <div class="calculator-layout">
+                    <div class="admin-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <div class="section-label">COST INPUTS</div>
+                                <h2>Bouquet &amp; production breakdown</h2>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="calcModeSelect">Calculator Type</label>
+                                <select id="calcModeSelect" class="admin-select">
+                                    <option value="bouquet">Price per Bouquet</option>
+                                    <option value="flower">Price per Flower</option>
+                                    <option value="bulk">Bulk / Custom Order</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="calcBouquetSelect">Link Bouquet (Optional)</label>
+                                <select id="calcBouquetSelect" class="admin-select"></select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="calcOrderQty">Bulk / Order Quantity (pcs)</label>
+                                <input type="number" id="calcOrderQty" min="1" step="1" value="1">
+                            </div>
+                            <div>
+                                <label for="calcPricingType">Pricing Basis</label>
+                                <select id="calcPricingType" class="admin-select">
+                                    <option value="margin">Target Profit Margin (%)</option>
+                                    <option value="markup">Cost Markup (%)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="calcMaterialSelect">Inventory Material</label>
+                                <select id="calcMaterialSelect" class="admin-select"></select>
+                            </div>
+                            <div>
+                                <label for="calcMaterialQty">Qty Used</label>
+                                <input type="number" id="calcMaterialQty" min="0" step="0.1" value="1">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="calcMaterialWastage">Wastage Allowance (%)</label>
+                                <input type="number" id="calcMaterialWastage" min="0" max="100" step="1" value="5">
+                            </div>
+                            <div style="display:flex;align-items:flex-end;">
+                                <button type="button" class="small-outline-btn" id="addCalcMaterialBtn" style="width:100%;">
+                                    + Add Material to Cost
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="admin-product-list" id="calcMaterialsList" style="margin-top: 14px;"></div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="calcMaterialsCost">Manual / Extra Materials Cost (₱)</label>
+                                <input type="number" id="calcMaterialsCost" min="0" step="0.01" value="120">
+                            </div>
+                            <div>
+                                <label for="calcPackagingCost">Packaging, Wrapper &amp; Ribbon (₱)</label>
+                                <input type="number" id="calcPackagingCost" min="0" step="0.01" value="45">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="calcHours">Labor Hours</label>
+                                <input type="number" id="calcHours" min="0" step="0.5" value="1">
+                            </div>
+                            <div>
+                                <label for="calcMinutes">Extra Labor Minutes</label>
+                                <input type="number" id="calcMinutes" min="0" max="59" step="5" value="0">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="calcHourlyRate">Hourly Labor Rate (₱/hr)</label>
+                                <input type="number" id="calcHourlyRate" min="0" step="5" value="50">
+                            </div>
+                            <div>
+                                <label for="calcElectricity">Electricity Allocation (₱)</label>
+                                <input type="number" id="calcElectricity" min="0" step="1" value="10">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="calcOverhead">Other Overhead / Glue / Transit (₱)</label>
+                                <input type="number" id="calcOverhead" min="0" step="1" value="15">
+                            </div>
+                            <div>
+                                <label for="calcMargin">Target Margin / Markup (%)</label>
+                                <input type="number" id="calcMargin" min="0" max="90" step="1" value="35">
+                            </div>
+                        </div>
+
+                        <label class="publish-option" for="calcRoundPeso">
+                            <input type="checkbox" id="calcRoundPeso" checked>
+                            Round suggested selling price up to whole peso (₱)
+                        </label>
+                    </div>
+
+                    <div class="admin-panel">
+                        <div class="section-label">SUGGESTED PRICING</div>
+                        <h2>Pricing summary</h2>
+
+                        <div class="calc-highlight" id="calcSuggestedPrice">₱0.00</div>
+                        <div class="calc-subnote" id="calcFormulaNote">Per Bouquet</div>
+
+                        <div class="calc-breakdown">
+                            <div class="calc-row">
+                                <span>Total production cost</span>
+                                <strong id="calcTotalCost">₱0.00</strong>
+                            </div>
+                            <div class="calc-row">
+                                <span>Estimated profit</span>
+                                <strong id="calcProfitPerUnit">₱0.00</strong>
+                            </div>
+                            <div class="calc-row">
+                                <span>Effective markup &amp; margin</span>
+                                <strong id="calcMarkupPct">0.0%</strong>
+                            </div>
+                        </div>
+
+                        <p class="form-error" id="calcWarningNote"></p>
+
+                        <button type="button" class="primary-btn full-btn" id="applyCalcToBouquetBtn">
+                            Apply Price to Selected Bouquet <span>♡</span>
+                        </button>
+
+                        <button type="button" class="small-outline-btn full-btn" id="saveCalcAsBouquetBtn" style="margin-top: 12px;">
+                            Save as New Bouquet in Collection
+                        </button>
+
+                        <button type="button" class="small-outline-btn full-btn" id="logCalcExpenseBtn" style="margin-top: 10px;">
+                            Log Production Cost as Expense
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. ORDERS AND SALES SECTION -->
+            <section class="admin-section" id="ordersSection" hidden>
+                <div class="admin-page-heading">
+                    <div>
+                        <div class="section-label">SALES LOG</div>
+                        <h1>Orders &amp; <em>sales.</em></h1>
+                        <p>Record customer bouquet orders and track completed vs. pending sales.</p>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-icon">₱</span>
+                        <small>Gross sales</small>
+                        <strong id="ordersGrossTotal">₱0.00</strong>
+                        <span class="stat-caption">All recorded orders</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">✓</span>
+                        <small>Completed orders</small>
+                        <strong id="ordersCompletedCount">0</strong>
+                        <span class="stat-caption">Fulfilled bouquets</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">◔</span>
+                        <small>Pending orders</small>
+                        <strong id="ordersPendingCount">0</strong>
+                        <span class="stat-caption">In progress / awaiting</span>
+                    </div>
+                </div>
+
+                <div class="admin-panel" style="margin-bottom: 24px;">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="section-label">NEW ORDER</div>
+                            <h2>Record a sale</h2>
+                        </div>
+                    </div>
+
+                    <form id="orderForm" class="admin-grid-form">
+                        <div class="form-row">
+                            <div>
+                                <label for="orderCustomer">Customer Name</label>
+                                <input type="text" id="orderCustomer" placeholder="Customer full name" required>
+                            </div>
+                            <div>
+                                <label for="orderBouquetSelect">Bouquet</label>
+                                <select id="orderBouquetSelect" class="admin-select"></select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="orderQty">Quantity</label>
+                                <input type="number" id="orderQty" min="1" step="1" value="1" required>
+                            </div>
+                            <div>
+                                <label for="orderUnitPrice">Unit Price (₱)</label>
+                                <input type="number" id="orderUnitPrice" min="0" step="0.01" value="350" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="orderStatus">Order Status</label>
+                                <select id="orderStatus" class="admin-select">
+                                    <option value="Completed">Completed</option>
+                                    <option value="Pending">Pending</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="orderDate">Order Date</label>
+                                <input type="date" id="orderDate">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="primary-btn">+ Record Order</button>
+                    </form>
+                </div>
+
+                <div class="admin-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="section-label">ORDER HISTORY</div>
+                            <h2>Recorded sales</h2>
+                        </div>
+                    </div>
+
+                    <div class="admin-product-list" id="ordersList"></div>
+                </div>
+            </section>
+
+            <!-- 6. EXPENSES AND PROFITS SECTION -->
+            <section class="admin-section" id="financeSection" hidden>
+                <div class="admin-page-heading">
+                    <div>
+                        <div class="section-label">CASHFLOW</div>
+                        <h1>Expenses &amp; <em>profits.</em></h1>
+                        <p>Compare sales revenue against materials, packaging, and business expenses.</p>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-icon">+</span>
+                        <small>Total sales revenue</small>
+                        <strong id="finRevenueTotal">₱0.00</strong>
+                        <span class="stat-caption">From recorded orders</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">−</span>
+                        <small>Total expenses</small>
+                        <strong id="finExpenseTotal">₱0.00</strong>
+                        <span class="stat-caption">Logged business costs</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">✦</span>
+                        <small>Net profit</small>
+                        <strong id="finNetProfit">₱0.00</strong>
+                        <span class="stat-caption" id="finMarginCaption">0.0% profit margin</span>
+                    </div>
+                </div>
+
+                <div class="admin-panel" style="margin-bottom: 24px;">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="section-label">LOG EXPENSE</div>
+                            <h2>Add business expense</h2>
+                        </div>
+                    </div>
+
+                    <form id="expenseForm" class="admin-grid-form">
+                        <div class="form-row">
+                            <div>
+                                <label for="expTitle">Expense Description</label>
+                                <input type="text" id="expTitle" placeholder="e.g. Ribbon & wrapper restock" required>
+                            </div>
+                            <div>
+                                <label for="expCategory">Category</label>
+                                <input type="text" id="expCategory" placeholder="Supplies, Packaging, Delivery">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="expAmount">Amount (₱)</label>
+                                <input type="number" id="expAmount" min="0" step="0.01" placeholder="150" required>
+                            </div>
+                            <div>
+                                <label for="expDate">Date</label>
+                                <input type="date" id="expDate">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="primary-btn">+ Add Expense</button>
+                    </form>
+                </div>
+
+                <div class="admin-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="section-label">EXPENSE LEDGER</div>
+                            <h2>Logged expenses</h2>
+                        </div>
+                    </div>
+
+                    <div class="admin-product-list" id="expensesList"></div>
+                </div>
+            </section>
+
+            <!-- 7. ROI AND REPORTS SECTION -->
+            <section class="admin-section" id="reportsSection" hidden>
+                <div class="admin-page-heading">
+                    <div>
+                        <div class="section-label">PERFORMANCE INSIGHTS</div>
+                        <h1>ROI &amp; <em>reports.</em></h1>
+                        <p>Review return on investment, best-selling bouquets, and export a summary snapshot.</p>
+                    </div>
+
+                    <button class="primary-btn" id="exportReportBtn">
+                        Export Report JSON
+                    </button>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-icon">✧</span>
+                        <small>Return on investment (ROI)</small>
+                        <strong id="repRoiValue">0.0%</strong>
+                        <span class="stat-caption">Net profit ÷ total expenses</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">✿</span>
+                        <small>Top-selling bouquet</small>
+                        <strong id="repTopBouquet">—</strong>
+                        <span class="stat-caption" id="repTopBouquetSub">No sales yet</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">♡</span>
+                        <small>Average order value</small>
+                        <strong id="repAvgOrder">₱0.00</strong>
+                        <span class="stat-caption" id="repTotalUnitsSub">0 bouquets sold</span>
+                    </div>
+                </div>
+
+                <div class="admin-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="section-label">SUMMARY BREAKDOWN</div>
+                            <h2>Financial &amp; sales summary</h2>
+                        </div>
+                    </div>
+
+                    <div class="admin-product-list" id="reportBreakdownList"></div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<!-- ADD / EDIT BOUQUET MODAL -->
+<div class="modal-overlay" id="productEditor" aria-hidden="true">
+    <div class="modal-box editor-modal">
+        <button class="modal-close" data-close="productEditor" aria-label="Close">×</button>
+
+        <div class="section-label">BOUQUET EDITOR</div>
+        <h2 id="editorTitle">Add a <em>new bouquet.</em></h2>
+
+        <form id="productForm">
+            <input type="hidden" id="productId">
+
+            <label for="productName">Bouquet Name</label>
+            <input type="text" id="productName" placeholder="e.g. Velvet Blush Rose" required>
+
+            <div class="form-row">
+                <div>
+                    <label for="productPrice">Price (₱)</label>
+                    <input type="number" id="productPrice" min="0" step="0.01" placeholder="350" required>
+                </div>
+
+                <div>
+                    <label for="productFlowers">Flower Type</label>
+                    <input type="text" id="productFlowers" placeholder="e.g. Crepe paper roses">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div>
+                    <label for="productColor">Color</label>
+                    <input type="text" id="productColor" placeholder="e.g. Blush pink">
+                </div>
+
+                <div>
+                    <label for="productWrapper">Wrapper</label>
+                    <input type="text" id="productWrapper" placeholder="e.g. Korean wrapper">
+                </div>
+            </div>
+
+            <label for="productRibbon">Ribbon</label>
+            <input type="text" id="productRibbon" placeholder="e.g. Satin ribbon">
+
+            <label for="productImage">Bouquet Photo</label>
+            <input type="file" id="productImage" accept="image/*">
+
+            <label for="productDescription">Description</label>
+            <textarea id="productDescription" rows="3" placeholder="Write a sweet description for this bouquet..."></textarea>
+
+            <label class="publish-option" for="productPublished">
+                <input type="checkbox" id="productPublished" checked>
+                Show this bouquet on the customer website
+            </label>
+
+            <button type="submit" class="primary-btn full-btn">
+                Save Bouquet <span>♡</span>
+            </button>
+        </form>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="app.js"></script>
+<
+</body>
+</html>
